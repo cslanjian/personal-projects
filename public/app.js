@@ -627,6 +627,51 @@ async function initApp() {
   render();
 }
 
+/* ---------- 数据导入 ---------- */
+function bindImport() {
+  const $msg = document.getElementById("import-msg");
+  document.getElementById("btn-import").addEventListener("click", () => {
+    document.getElementById("import-json").value = "";
+    document.getElementById("import-file").value = "";
+    $msg.textContent = "";
+    openModal("import-overlay");
+  });
+  document.getElementById("import-file").addEventListener("change", (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => (document.getElementById("import-json").value = String(r.result));
+    r.readAsText(f, "utf-8");
+  });
+  document.getElementById("import-submit").addEventListener("click", async () => {
+    const raw = document.getElementById("import-json").value.trim();
+    if (!raw) { $msg.textContent = "请先粘贴 JSON 或选择文件"; return; }
+    let parsed;
+    try { parsed = JSON.parse(raw); } catch (err) { $msg.textContent = "JSON 解析失败：" + err.message; return; }
+    const projects = Array.isArray(parsed) ? parsed : parsed.projects;
+    if (!Array.isArray(projects)) { $msg.textContent = "未找到 projects 数组（也接受直接的项目数组）"; return; }
+    const mode = document.getElementById("import-mode").value;
+    if (mode === "replace" && !confirm(`替换模式将清空现有全部项目（会先自动备份到服务端），确定继续？`)) return;
+    const res = await fetch("/api/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode, projects }),
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      $msg.textContent = e.error || "导入失败";
+      if (e.errors && e.errors.length) $msg.textContent += "；" + e.errors.join("；");
+      return;
+    }
+    const r = await res.json();
+    await load();
+    render();
+    closeModal("import-overlay");
+    $saveState.textContent = `导入完成：${r.imported} 条成功 / ${r.skipped} 条跳过${r.backupFile ? "，已备份 " + r.backupFile : ""} ✓`;
+    setTimeout(() => ($saveState.textContent = ""), 5000);
+  });
+}
+
 /* ---------- 启动 ---------- */
 (async () => {
   try {
@@ -637,6 +682,7 @@ async function initApp() {
     document.getElementById(id).addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); })
   );
   document.getElementById("pw-submit").addEventListener("click", doChangePassword);
+  bindImport();
   if (authState.loginRequired && !authState.loggedIn) {
     showLogin();
     document.getElementById("login-user").value = "lanjian";

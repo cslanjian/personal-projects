@@ -31,6 +31,51 @@ const AUTH_FILE = path.join(DATA_DIR, "auth.json");
 const sessions = new Map(); // token -> username（内存态，重启需重新登录）
 let AUTH = null;
 
+/* ---- 数据导入 ---- */
+const STATUSES = ["构想", "进行中", "搁置", "已完成"];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function uid() {
+  return "p-" + crypto.randomBytes(6).toString("hex");
+}
+function normItems(arr) {
+  if (!Array.isArray(arr)) return [];
+  return arr
+    .filter((x) => x && typeof x === "object" && String(x.title || "").trim())
+    .map((x) => ({
+      id: typeof x.id === "string" && x.id ? x.id : uid(),
+      title: String(x.title).trim(),
+      due: DATE_RE.test(x.due || "") ? x.due : "",
+      done: !!x.done,
+    }));
+}
+function normalizeProject(raw, errs) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    errs.push("忽略 1 条非对象条目");
+    return null;
+  }
+  const name = String(raw.name || "").trim();
+  if (!name) {
+    errs.push(`忽略 1 条无名称条目${raw && typeof raw === "object" ? `（raw=${JSON.stringify(raw).slice(0, 60)}）` : ""}`);
+    return null;
+  }
+  return {
+    id: typeof raw.id === "string" && raw.id ? raw.id : uid(),
+    name,
+    domain: String(raw.domain || "").trim() || "其他",
+    status: STATUSES.includes(raw.status) ? raw.status : "构想",
+    startDate: DATE_RE.test(raw.startDate || "") ? raw.startDate : "",
+    targetDate: DATE_RE.test(raw.targetDate || "") ? raw.targetDate : "",
+    progressMode: raw.progressMode === "auto" ? "auto" : "manual",
+    progressValue: Math.max(0, Math.min(100, Number(raw.progressValue) || 0)),
+    definition: String(raw.definition || ""),
+    notes: String(raw.notes || ""),
+    milestones: normItems(raw.milestones),
+    tasks: normItems(raw.tasks),
+    checkin: !!raw.checkin,
+    checkins: Array.isArray(raw.checkins) ? raw.checkins.filter((d) => DATE_RE.test(d)) : [],
+  };
+}
+
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -370,6 +415,51 @@ const server = http.createServer(async (req, res) => {
   /* ---- 应用层访问控制 ---- */
   if (pathname.startsWith("/api/") && AUTH.loginRequired && !isAuthed(req)) {
     return sendJSON(res, 401, { error: "需要登录" });
+  }
+
+  if (pathname === "/api/import" && req.method === "POST") {
+    const b = await readJSONBody(req);
+    const list = Array.isArray(b) ? b : Array.isArray(b.projects) ? b.projects : null;
+    if (!list) {
+      return sendJSON(res, 400, { error: '请求体应为 {"mode":"merge|replace","projects":[...]} 或直接是项目数组' });
+    }
+    const errs = [];
+    const items = list.map((r) => normalizeProject(r, errs)).filter(Boolean);
+    if (!items.length) {
+      return sendJSON(res, 400, { error: "没有可导入的有效项目", errors: errs });
+    }
+    const mode = b.mode === "replace" ? "replace" : "merge";
+    let backupName;
+    if (mode === "replace" && fs.existsSync(DATA_FILE)) {
+      backupName = "data.backup-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+      try {
+        fs.copyFileSync(DATA_FILE, path.join(DATA_DIR, backupName));
+        console.log(`[import] 替换模式：已备份原数据到 ${backupName}`);
+      } catch (e) {
+        console.warn("[import] 备份失败，中止替换:", e.message);
+        return sendJSON(res, 500, { error: "替换前备份失败，已中止（数据未改动）" });
+      }
+    }
+    const data = readData();
+    if (mode === "replace") {
+      data.projects = items;
+    } else {
+      const existIds = new Set(data.projects.map((p) => p.id));
+      for (const it of items) {
+        if (existIds.has(it.id)) it.id = it.id + "-imp" + crypto.randomBytes(2).toString("hex");
+      }
+      data.projects.push(...items);
+    }
+    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), "utf-8");
+    console.log(`[import] ${mode} 导入 ${items.length} 条（跳过 ${list.length - items.length} 条）`);
+    return sendJSON(res, 200, {
+      ok: true,
+      mode,
+      imported: items.length,
+      skipped: list.length - items.length,
+      errors: errs,
+      backupFile: backupName,
+    });
   }
 
   if (pathname === "/api/data") {

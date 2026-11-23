@@ -82,3 +82,38 @@ docker run -d --name personal-projects --restart unless-stopped -p 4173:4173 \
 | checkin / checkins | 是否启用打卡；已打卡日期数组（如 `["2026-11-08", ...]`），在详情抽屉的日历上点击记录 |
 
 定期备份整个 `data/` 文件夹即可。
+
+## 数据导入
+
+### 方式一：界面导入
+右上角「导入」按钮 → 粘贴 JSON 或选择文件 → 选择「合并」或「替换」→ 开始导入。
+替换模式会**先自动备份**现有数据为 `data/data.backup-<时间戳>.json`，不会丢数据。
+
+### 方式二：调用接口（适合脚本批量迁移）
+
+```bash
+# 若开启了登录，先登录拿 Cookie
+curl -s -c /tmp/pps.cookie -X POST -H "Content-Type: application/json" \
+  -d '{"username":"lanjian","password":"你的密码"}' http://127.0.0.1:4173/api/auth/login
+
+# 导入（merge 追加 / replace 清空后导入）
+curl -s -b /tmp/pps.cookie -X POST -H "Content-Type: application/json" \
+  -d '{"mode":"merge","projects":[ ... ]}' http://127.0.0.1:4173/api/import
+```
+
+### 支持的字段（均可省略，自动补默认值）
+
+| 字段 | 类型/默认 | 说明 |
+|---|---|---|
+| name | string，**必填** | 项目名称（缺失的条目会被跳过并汇报） |
+| domain | string，默认"其他" | 领域 |
+| status | 构想/进行中/搁置/已完成，默认"构想" | 非法值归为"构想" |
+| startDate / targetDate | YYYY-MM-DD 或空 | 计划区间 |
+| definition / notes | string | 一句话定义、备忘 |
+| progressMode | auto/manual，默认 manual | 进度计算方式 |
+| progressValue | 0-100，默认 0 | 手动进度 |
+| milestones / tasks | 数组，元素含 title/due/done | 里程碑与子任务 |
+| checkin / checkins | bool / YYYY-MM-DD 数组 | 打卡开关与已打卡日期 |
+
+容错规则：无 name 的条目跳过并返回原因；非法日期清空；ID 冲突在 merge 时自动加后缀重命名。
+`data/data.json` 也可以直接手工编辑或脚本写入（保持 JSON 结构、改完重启服务即可）。

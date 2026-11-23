@@ -17,6 +17,7 @@
   <div class="top-right">
     <div id="user-area" class="user-area"></div>
     <span id="save-state" class="save-state"></span>
+    <button id="btn-import" class="btn">导入</button>
     <button id="btn-add" class="btn primary">＋ 新建项目</button>
   </div>
 </header>
@@ -29,6 +30,24 @@
     <div class="field"><label>密码</label><input type="password" id="login-pass" autocomplete="current-password" /></div>
     <div class="auth-msg" id="login-msg"></div>
     <button class="btn primary" id="login-submit" style="width:100%">登录</button>
+  </div>
+</div>
+
+<!-- 数据导入 -->
+<div id="import-overlay" class="modal-overlay hidden">
+  <div class="modal" style="width:min(540px,94vw)">
+    <h3>📥 导入项目数据</h3>
+    <div class="field"><label>导入方式</label>
+      <select id="import-mode">
+        <option value="merge">合并（追加到现有项目之后，ID 冲突自动重命名）</option>
+        <option value="replace">替换（清空现有项目后导入，会自动备份旧数据）</option>
+      </select></div>
+    <div class="field"><label>粘贴 JSON（支持 {"projects":[...]} 或直接项目数组）</label>
+      <textarea id="import-json" style="min-height:170px" placeholder='{"projects":[{ "name":"学好英语", "domain":"成长", "status":"进行中", "targetDate":"2026-12-31", "progressMode":"manual", "progressValue":10, "definition":"...", "milestones":[...], "tasks":[...] }]'></textarea></div>
+    <div class="field"><label>或选择 JSON 文件</label>
+      <input type="file" id="import-file" accept=".json,application/json" /></div>
+    <div class="auth-msg" id="import-msg"></div>
+    <button class="btn primary" id="import-submit" style="width:100%">开始导入</button>
   </div>
 </div>
 
