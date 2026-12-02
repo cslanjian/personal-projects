@@ -2,7 +2,7 @@ name: Build multi-arch image
 
 on:
   push:
-    branches: [main]
+    branches: [main, master, home]
   workflow_dispatch:
 
 env:
