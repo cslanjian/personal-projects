@@ -109,8 +109,21 @@
     <div class="field"><label>API Key</label><input id="s-llm-key" placeholder="已设置则留空保持不变" /></div></div>
     <div class="field"><label>邮件监听目录（最多 4 个，每行一个；客户端导出 .eml 到这些目录即自动捕获）</label>
       <textarea id="s-watch-dirs" style="min-height:64px"></textarea></div>
-    <div class="field"><label>sync-out（本地指令包输出目录，MCP 从这里上传）</label><input id="s-out" placeholder="/adhome/…/sync-out" /></div>
-    <div class="field"><label>sync-in（云端主库下载目录，MCP 放 task-store.json 到这里）</label><input id="s-in" placeholder="/adhome/…/sync-in" /></div>
+    <div class="field"><label>同步传输方式</label>
+      <select id="s-transport">
+        <option value="padb">padb-tools CLI（神兵文档，生产推荐）</option>
+        <option value="folders">本地目录模拟（sync-out / sync-in，测试降级）</option>
+      </select></div>
+    <div id="padb-pane">
+      <div class="row2"><div class="field"><label>padb-tools 可执行文件路径</label><input id="s-padb-tool" placeholder="/usr/local/bin/padb-tools" /></div>
+      <div class="field"><label>知识库/项目 ID（--project）</label><input id="s-padb-project" placeholder="83840742" /></div></div>
+      <div class="row2"><div class="field"><label>指令包文档 ID（留空则首次自动创建）</label><input id="s-padb-ops" placeholder="任务管理-ops" /></div>
+      <div class="field"><label>主库文档 ID（云端创建后填入）</label><input id="s-padb-store" placeholder="任务管理-task-store" /></div></div>
+    </div>
+    <div id="folders-pane">
+      <div class="field"><label>sync-out（本地指令包输出目录，测试模拟用）</label><input id="s-out" placeholder="/tmp/sim-drive/sync-out" /></div>
+      <div class="field"><label>sync-in（云端主库下载目录，测试模拟用）</label><input id="s-in" placeholder="/tmp/sim-drive/sync-in" /></div>
+    </div>
     <div class="auth-msg" id="settings-msg"></div>
     <button class="btn primary" id="settings-save" style="width:100%">保存设置</button>
   </div>

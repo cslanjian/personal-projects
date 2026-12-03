@@ -344,16 +344,34 @@ async function openSettings() {
   const c = await api("/api/config");
   $("s-llm-url").value = c.llm.baseUrl; $("s-llm-model").value = c.llm.model; $("s-llm-key").value = "";
   $("s-watch-dirs").value = (c.watchDirs || []).join("\n");
+  $("s-transport").value = c.sync.transport || "padb";
+  $("s-padb-tool").value = (c.sync.padb && c.sync.padb.tool) || "";
+  $("s-padb-project").value = (c.sync.padb && c.sync.padb.project) || "";
+  $("s-padb-ops").value = (c.sync.padb && c.sync.padb.opsDocId) || "";
+  $("s-padb-store").value = (c.sync.padb && c.sync.padb.storeDocId) || "";
   $("s-out").value = c.sync.outDir; $("s-in").value = c.sync.inDir;
+  toggleSyncPanes();
   $("settings-msg").textContent = "";
   $("settings-overlay").classList.remove("hidden");
+}
+function toggleSyncPanes() {
+  const isPadb = $("s-transport").value === "padb";
+  $("padb-pane").classList.toggle("hidden", !isPadb);
+  $("folders-pane").classList.toggle("hidden", isPadb);
 }
 async function saveSettings() {
   try {
     await api("/api/config", "PUT", {
       llm: { baseUrl: $("s-llm-url").value, model: $("s-llm-model").value, apiKey: $("s-llm-key").value },
       watchDirs: $("s-watch-dirs").value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
-      sync: { outDir: $("s-out").value.trim(), inDir: $("s-in").value.trim() },
+      sync: {
+        transport: $("s-transport").value,
+        outDir: $("s-out").value.trim(), inDir: $("s-in").value.trim(),
+        padb: {
+          tool: $("s-padb-tool").value.trim(), project: $("s-padb-project").value.trim(),
+          opsDocId: $("s-padb-ops").value.trim(), storeDocId: $("s-padb-store").value.trim(),
+        },
+      },
     });
     $("settings-overlay").classList.add("hidden");
     markSaved("设置已保存 ✓");
@@ -412,6 +430,7 @@ async function initApp() {
   $("btn-settings").onclick = openSettings;
   $("btn-queue").onclick = openQueue;
   $("btn-sync").onclick = doSync;
+  $("s-transport").onchange = toggleSyncPanes;
   $("settings-close").onclick = () => $("settings-overlay").classList.add("hidden");
   $("settings-save").onclick = saveSettings;
   $("queue-close").onclick = () => $("queue-overlay").classList.add("hidden");

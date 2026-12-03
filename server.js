@@ -37,13 +37,18 @@ const MIME = {
 let CONFIG = {
   llm: { baseUrl: "", apiKey: "", model: "" },
   watchDirs: [],
-  sync: { outDir: "", inDir: "" },
+  sync: {
+    transport: "folders", // "padb" = 神兵文档 CLI（生产）；"folders" = 本地目录模拟（降级/测试）
+    outDir: "",
+    inDir: "",
+    padb: { tool: "", project: "", opsDocId: "", storeDocId: "" },
+  },
 };
 function ensureConfig() {
   try {
     if (fs.existsSync(CONFIG_FILE)) {
       const c = JSON.parse(fs.readFileSync(CONFIG_FILE, "utf8"));
-      CONFIG = { ...CONFIG, ...c, llm: { ...CONFIG.llm, ...(c.llm || {}) }, sync: { ...CONFIG.sync, ...(c.sync || {}) } };
+      CONFIG = { ...CONFIG, ...c, llm: { ...CONFIG.llm, ...(c.llm || {}) }, sync: { ...CONFIG.sync, ...(c.sync || {}), padb: { ...CONFIG.sync.padb, ...(c.sync && c.sync.padb || {}) } } };
     } else {
       fs.writeFileSync(CONFIG_FILE, JSON.stringify(CONFIG, null, 2), "utf8");
     }
@@ -177,14 +182,93 @@ function syncStatus() {
   const pend = readPending();
   const pushed = s.pushedOps || [];
   const unpushed = pend.ops.filter((o) => !pushed.includes(o.id));
+  const padb = CONFIG.sync.padb || {};
   return {
+    transport: CONFIG.sync.transport,
     lastPushAt: s.lastPushAt || "",
     lastPullAt: s.lastPullAt || "",
     pendingOps: unpushed.length,
     outDir: CONFIG.sync.outDir,
     inDir: CONFIG.sync.inDir,
+    padb: { tool: padb.tool, project: padb.project, opsDocId: padb.opsDocId, storeDocId: padb.storeDocId },
   };
 }
+
+/* padb 传输：push = 读现有 ops 文档 → 合并未推送指令 → save-doc（首次自动 create-doc） */
+async function padbPush() {
+  const t = CONFIG.sync.padb || {};
+  if (!t.tool) return { error: "未配置 padb 工具路径（sync.padb.tool）" };
+  if (!t.project) return { error: "未配置知识库/项目 ID（sync.padb.project）" };
+  const { runCmd, parseDocId } = require("./lib/transport");
+  const tmp = path.join(DATA_DIR, "tmp-ops.json");
+
+  const s = readState();
+  const pend = readPending();
+  const pushed = s.pushedOps || [];
+  const unpushed = pend.ops.filter((o) => !pushed.includes(o.id));
+
+  // 读取云端现有指令包，追加合并（保持累积、幂等由云端按 op.id 保证）
+  let existingOps = [];
+  if (t.opsDocId) {
+    const r = await runCmd(t.tool, ["wizard-doc", "get-doc", t.opsDocId]);
+    if (r.ok) {
+      try {
+        const parsed = JSON.parse(require("./lib/transport").extractJsonText(r.stdout));
+        existingOps = Array.isArray(parsed.ops) ? parsed.ops : [];
+      } catch { /* 云端内容暂不可解析则按空处理，unpushed 仍会补上 */ }
+    }
+  }
+  const merged = [...existingOps, ...unpushed];
+  fs.writeFileSync(tmp, JSON.stringify({ version: 1, from: "local", ops: merged }, null, 2), "utf8");
+
+  let opsDocId = t.opsDocId;
+  if (!opsDocId) {
+    const r = await runCmd(t.tool, ["wizard-doc", "create-doc", "任务管理-ops", tmp, "--project", t.project]);
+    if (!r.ok) return { error: "create-doc 失败: " + (r.stderr || r.stdout).slice(0, 200) };
+    opsDocId = parseDocId(r.stdout);
+    if (!opsDocId) {
+      return { error: "已创建文档「任务管理-ops」，但无法从输出解析文档 ID——请在 ⚙️ 设置中手工填入 sync.padb.opsDocId", created: true };
+    }
+  } else {
+    const r = await runCmd(t.tool, ["wizard-doc", "save-doc", opsDocId, tmp]);
+    if (!r.ok) return { error: "save-doc 失败: " + (r.stderr || r.stdout).slice(0, 200) };
+  }
+  t.opsDocId = String(opsDocId);
+  saveConfig();
+
+  s.pushedOps = [...new Set([...pushed, ...unpushed.map((o) => o.id)])];
+  s.lastPushAt = new Date().toISOString();
+  writeState(s);
+  console.log(`[sync][padb] 指令包已上传（新增 ${unpushed.length} 条，累计 ${merged.length} 条，doc=${opsDocId}）`);
+  return { ok: true, pushed: unpushed.length, total: merged.length, opsDocId };
+}
+
+/* padb 传输：pull = get-doc 主库 → 解析校验 → 备份 → 采纳 */
+async function padbPull() {
+  const t = CONFIG.sync.padb || {};
+  if (!t.tool) return { error: "未配置 padb 工具路径" };
+  if (!t.storeDocId) return { error: "未配置主库文档 ID（sync.padb.storeDocId）——首次需在云端创建主库文档后填入" };
+  const { runCmd, extractJsonText } = require("./lib/transport");
+  const r = await runCmd(t.tool, ["wizard-doc", "get-doc", t.storeDocId]);
+  if (!r.ok) return { error: "get-doc 失败: " + (r.stderr || r.stdout).slice(0, 200) };
+  let remote;
+  try {
+    remote = JSON.parse(extractJsonText(r.stdout));
+  } catch (e) {
+    return { error: "云端主库内容不是合法 JSON，拒绝采纳（可能云端尚未产出）" };
+  }
+  if (!store.valid(remote)) return { error: "云端主库结构非法（缺少 tasks 数组）" };
+  const bak = store.backup(MIRROR, BACKUP_DIR);
+  const local = store.read(MIRROR) || store.emptyStore();
+  remote.consumedOps = [...new Set([...(remote.consumedOps || []), ...(local.consumedOps || [])])];
+  fs.writeFileSync(MIRROR, JSON.stringify(remote, null, 2), "utf8");
+  const s = readState();
+  s.lastPullAt = new Date().toISOString();
+  writeState(s);
+  console.log(`[sync][padb] 已采纳云端主库（备份 ${bak}）：${remote.tasks.length} 个任务`);
+  return { ok: true, tasks: remote.tasks.length, backup: bak };
+}
+
 function syncPush() {
   const outDir = CONFIG.sync.outDir;
   if (!outDir) return { error: "未配置 sync.outDir" };
@@ -324,8 +408,16 @@ const server = http.createServer(async (req, res) => {
         CONFIG.llm.model = String(b.llm.model || "").trim();
         if (b.llm.apiKey && b.llm.apiKey !== "已设置") CONFIG.llm.apiKey = String(b.llm.apiKey).trim();
       }
-      if (Array.isArray(b.watchDirs)) CONFIG.watchDirs = b.watchDirs.map((d) => String(d).trim()).filter(Boolean).slice(0, 4);
-      if (b.sync) CONFIG.sync = { outDir: String(b.sync.outDir || "").trim(), inDir: String(b.sync.inDir || "").trim() };
+      if (b.watchDirs) CONFIG.watchDirs = b.watchDirs.map((d) => String(d).trim()).filter(Boolean).slice(0, 4);
+      if (b.sync) {
+        CONFIG.sync.transport = b.sync.transport === "padb" ? "padb" : "folders";
+        if (b.sync.outDir !== undefined) CONFIG.sync.outDir = String(b.sync.outDir).trim();
+        if (b.sync.inDir !== undefined) CONFIG.sync.inDir = String(b.sync.inDir).trim();
+        CONFIG.sync.padb = { ...CONFIG.sync.padb, ...(b.sync.padb || {}) };
+        for (const k of ["tool", "project", "opsDocId", "storeDocId"]) {
+          if (CONFIG.sync.padb[k] !== undefined) CONFIG.sync.padb[k] = String(CONFIG.sync.padb[k] || "").trim();
+        }
+      }
       saveConfig();
       setupWatchers();
       return sendJSON(res, 200, { ok: true });
@@ -421,9 +513,12 @@ const server = http.createServer(async (req, res) => {
 
   /* ---- 同步 ---- */
   if (pathname === "/api/sync/status" && req.method === "GET") return sendJSON(res, 200, syncStatus());
-  if (pathname === "/api/sync/push" && req.method === "POST") return sendJSON(res, 200, syncPush());
+  if (pathname === "/api/sync/push" && req.method === "POST") {
+    const r = CONFIG.sync.transport === "padb" ? await padbPush() : syncPush();
+    return sendJSON(res, r.error ? 400 : 200, r);
+  }
   if (pathname === "/api/sync/pull" && req.method === "POST") {
-    const r = syncPull();
+    const r = CONFIG.sync.transport === "padb" ? await padbPull() : syncPull();
     return sendJSON(res, r.error ? 400 : 200, r);
   }
 
