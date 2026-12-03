@@ -454,7 +454,7 @@ const server = http.createServer(async (req, res) => {
       }
     } else {
       text = String(b.text || "");
-      meta = { from: "", fromEmail: "", subject: "", date: new Date().toISOString().slice(0, 10), messageId: "" };
+      meta = { from: "", fromEmail: "", subject: "", date: new Date().toISOString().slice(0, 10), messageId: "", ...(b.meta || {}) };
       if (!text.trim()) return sendJSON(res, 400, { error: "内容为空" });
     }
     const draft = await llm.analyze(CONFIG.llm, { meta, text });

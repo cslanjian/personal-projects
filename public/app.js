@@ -164,7 +164,7 @@ function renderDrawer() {
             ${f.source && f.source.kind === "email" ? `· 邮件 · ${esc(f.source.from || f.source.subject || "")}` : "· 手动"}
           </div>
           <div class="tl-body">${esc(f.summary || "")}</div>
-          ${f.progressTo != null && f.progressFrom !== f.progressTo ? `<span class="tl-delta">${f.progressFrom}% → ${f.progressTo}%</span>` : ""}
+          ${f.progressFrom != null && f.progressTo != null && f.progressFrom !== f.progressTo ? `<span class="tl-delta">${f.progressFrom}% → ${f.progressTo}%</span>` : ""}
         </div>`).join("") || '<div class="muted">暂无跟进记录</div>'}
     </div>`;
 
@@ -236,6 +236,7 @@ function openIngest() {
   $("ingest-msg").textContent = "";
   $("ingest-text").value = "";
   $("ingest-file").value = "";
+  $("ingest-analyze").disabled = false;
   $("ingest-overlay").classList.remove("hidden");
 }
 async function doAnalyze(payload) {
@@ -252,8 +253,7 @@ async function doAnalyze(payload) {
   } finally {
     $("ingest-analyze").disabled = false;
   }
-}
-function showConfirm(r) {
+}function showConfirm(r) {
   const f = r.draft.fields;
   lastIngestMeta = r.meta;
   $("confirm-meta").innerHTML =
@@ -331,10 +331,8 @@ async function openQueue() {
     b.addEventListener("click", async () => {
       const r = await api("/api/ingest/queue/take", "POST", { id: b.dataset.take });
       $("queue-overlay").classList.add("hidden");
-      showConfirm({ meta: r.item.parsed, draft: null, ...{} });
-      // 队列项只有解析结果，直接走 LLM 分析
-      await doAnalyze({ text: r.item.parsed.text || r.item.parsed.subject, forceMeta: false }) .catch(()=>{});
-      lastIngestMeta = r.item.parsed;
+      const parsed = r.item.parsed;
+      await doAnalyze({ text: parsed.text || parsed.subject || "", meta: parsed });
     })
   );
 }
@@ -432,6 +430,19 @@ async function initApp() {
   $("btn-sync").onclick = doSync;
   $("s-transport").onchange = toggleSyncPanes;
   $("settings-close").onclick = () => $("settings-overlay").classList.add("hidden");
+  $("ingest-close").onclick = () => $("ingest-overlay").classList.add("hidden");
+  /* 所有弹窗：点击背景即关闭（登录弹窗除外，强制登录不许点掉） */
+  document.querySelectorAll(".modal-overlay").forEach((ov) =>
+    ov.addEventListener("mousedown", (e) => {
+      if (e.target === ov && ov.id !== "login-overlay") ov.classList.add("hidden");
+    })
+  );
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    document.querySelectorAll(".modal-overlay:not(.hidden)").forEach((ov) => {
+      if (ov.id !== "login-overlay") ov.classList.add("hidden");
+    });
+  });
   $("settings-save").onclick = saveSettings;
   $("queue-close").onclick = () => $("queue-overlay").classList.add("hidden");
   $("confirm-close").onclick = () => $("confirm-overlay").classList.add("hidden");
