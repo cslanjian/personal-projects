@@ -1,4 +1,7 @@
 /* 个人任务管理（公司版）前端 */
+const APP_VERSION = "v2026-12-03.3";
+window.APP_VERSION = APP_VERSION;
+console.log("[任务管理] 前端版本:", APP_VERSION);
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uidc = () => "c" + Math.random().toString(36).slice(2, 9);
@@ -342,34 +345,38 @@ async function openSettings() {
   const c = await api("/api/config");
   $("s-llm-url").value = c.llm.baseUrl; $("s-llm-model").value = c.llm.model; $("s-llm-key").value = "";
   $("s-watch-dirs").value = (c.watchDirs || []).join("\n");
-  $("s-transport").value = c.sync.transport || "padb";
-  $("s-padb-tool").value = (c.sync.padb && c.sync.padb.tool) || "";
-  $("s-padb-project").value = (c.sync.padb && c.sync.padb.project) || "";
-  $("s-padb-ops").value = (c.sync.padb && c.sync.padb.opsDocId) || "";
-  $("s-padb-store").value = (c.sync.padb && c.sync.padb.storeDocId) || "";
   $("s-out").value = c.sync.outDir; $("s-in").value = c.sync.inDir;
-  toggleSyncPanes();
+  if ($("s-transport")) {
+    $("s-transport").value = c.sync.transport || "padb";
+    $("s-padb-tool").value = (c.sync.padb && c.sync.padb.tool) || "";
+    $("s-padb-project").value = (c.sync.padb && c.sync.padb.project) || "";
+    $("s-padb-ops").value = (c.sync.padb && c.sync.padb.opsDocId) || "";
+    $("s-padb-store").value = (c.sync.padb && c.sync.padb.storeDocId) || "";
+    toggleSyncPanes();
+  }
   $("settings-msg").textContent = "";
   $("settings-overlay").classList.remove("hidden");
 }
 function toggleSyncPanes() {
+  if (!$("s-transport")) return;
   const isPadb = $("s-transport").value === "padb";
   $("padb-pane").classList.toggle("hidden", !isPadb);
   $("folders-pane").classList.toggle("hidden", isPadb);
 }
 async function saveSettings() {
   try {
+    const syncPatch = { outDir: $("s-out").value.trim(), inDir: $("s-in").value.trim() };
+    if ($("s-transport")) {
+      syncPatch.transport = $("s-transport").value;
+      syncPatch.padb = {
+        tool: $("s-padb-tool").value.trim(), project: $("s-padb-project").value.trim(),
+        opsDocId: $("s-padb-ops").value.trim(), storeDocId: $("s-padb-store").value.trim(),
+      };
+    }
     await api("/api/config", "PUT", {
       llm: { baseUrl: $("s-llm-url").value, model: $("s-llm-model").value, apiKey: $("s-llm-key").value },
       watchDirs: $("s-watch-dirs").value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
-      sync: {
-        transport: $("s-transport").value,
-        outDir: $("s-out").value.trim(), inDir: $("s-in").value.trim(),
-        padb: {
-          tool: $("s-padb-tool").value.trim(), project: $("s-padb-project").value.trim(),
-          opsDocId: $("s-padb-ops").value.trim(), storeDocId: $("s-padb-store").value.trim(),
-        },
-      },
+      sync: syncPatch,
     });
     $("settings-overlay").classList.add("hidden");
     markSaved("设置已保存 ✓");
@@ -428,9 +435,9 @@ async function initApp() {
   $("btn-settings").onclick = openSettings;
   $("btn-queue").onclick = openQueue;
   $("btn-sync").onclick = doSync;
-  $("s-transport").onchange = toggleSyncPanes;
-  $("settings-close").onclick = () => $("settings-overlay").classList.add("hidden");
-  $("ingest-close").onclick = () => $("ingest-overlay").classList.add("hidden");
+  if ($("s-transport")) $("s-transport").onchange = toggleSyncPanes;
+  if ($("settings-close")) $("settings-close").onclick = () => $("settings-overlay").classList.add("hidden");
+  if ($("ingest-close")) $("ingest-close").onclick = () => $("ingest-overlay").classList.add("hidden");
   /* 所有弹窗：点击背景即关闭（登录弹窗除外，强制登录不许点掉） */
   document.querySelectorAll(".modal-overlay").forEach((ov) =>
     ov.addEventListener("mousedown", (e) => {
