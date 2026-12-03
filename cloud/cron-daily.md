@@ -12,7 +12,7 @@
 3. 幂等消费 ops.json 中未消费的本地指令（create / followup / patch）；
 4. 拉取最近 48 小时全部邮件，按指纹去重后与主库中状态≠已完成的任务匹配；
 5. 匹配邮件做跟进分析（summary / progressTo / subtaskDone / priorityChange / dueDateChange），未匹配邮件记录到 unmatched-emails.json，禁止自行创建任务；
-6. 严格按合并规则应用：只追加跟进时间线、更新进度与子任务完成态；禁止修改 name / category / detail / executor / pmo / startDate / feedbackDate；进度变化必须伴随 followup 记录；
+6. 严格按合并规则应用：只追加跟进时间线、更新进度与子任务完成态；禁止修改 name / category / detail / executor / proposer / proposerEmail / startDate；进度变化必须伴随 followup 记录；
 7. 写回 task-store.json 并回读校验（失败则用 bak 恢复并记录 ROLLBACK）；
 8. 在 run-log.md 顶部追加本次执行摘要。
 

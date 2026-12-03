@@ -51,7 +51,7 @@
 对剩余邮件，与**状态 ≠ 已完成**的任务做匹配，信号强度依次为：
 
 1. 主题/正文包含任务登记的主题词（见任务对象 `subjectPatterns`，缺省用 name 分词）
-2. 发件人 == 任务的 `pmoEmail` 或 `pmo`
+2. 发件人 == 任务的 `proposerEmail` 或 `proposer`
 3. 正文提及某子任务标题
 
 - **匹配到唯一任务** → 进入第 6 步分析
@@ -70,7 +70,7 @@
   "progressTo": null 或 0-100 整数,
   "subtaskDone": ["s-xxx"],        // 明确完成的子任务 id
   "priorityChange": null 或 "紧急|高|中|低",
-  "dueDateChange": null 或 "YYYY-MM-DD"   // 仅当邮件明确给出新的截止时间
+  "dueDateChange": null 或 "YYYY-MM-DD"   // 仅当邮件明确给出新的截止时间（延期/提前）
 }
 ```
 
@@ -87,10 +87,10 @@
 对每个任务应用上述分析，**严格遵守**：
 
 - 允许你做的：追加 followup（`source:{kind:"agent", summary, 主题}`）、更新 progress、
-  置子任务 done、status；**当任务 `dueDate` 为空时**才允许按 dueDateChange 填充；
-  priorityChange 允许（优先级本来就是自动判定的）
-- **禁止你做的**：修改 name / category / detail / executor / pmo / pmoEmail /
-  startDate / feedbackDate（这些属于本地人工维护字段）
+  置子任务 done、status；邮件**明确给出新截止时间**时更新 `dueDate`（跟进记录 summary 中
+  必须写明「原期限 → 新期限」）；priorityChange 允许（优先级本来就是自动判定的）
+- **禁止你做的**：修改 name / category / detail / executor / proposer / proposerEmail /
+  startDate（这些属于本地人工维护字段）
 - 每次进度变化必须同时追加 followup 记录（progressFrom → progressTo），不许只改数字
 - 邮件指纹追加进 `store.processedEmails`（数组超长时保留最近 500 条即可）
 
@@ -129,8 +129,8 @@
     {
       "id": "t-xxxx", "name": "任务名称", "category": "类别",
       "detail": "任务详情", "subjectPatterns": ["可选：主题词，本地维护，可缺省"],
-      "startDate": "YYYY-MM-DD", "dueDate": "YYYY-MM-DD", "feedbackDate": "YYYY-MM-DD",
-      "executor": "我", "pmo": "张三", "pmoEmail": "zhangsan@...",
+      "startDate": "YYYY-MM-DD", "dueDate": "YYYY-MM-DD",
+      "executor": "我", "proposer": "张三", "proposerEmail": "zhangsan@...",
       "priority": "紧急|高|中|低", "term": "短期|长期", "status": "进行中|已完成|搁置",
       "progress": 45,
       "subtasks": [{"id": "s-xxxx", "title": "...", "eta": "YYYY-MM-DD", "done": false}],

@@ -1,6 +1,6 @@
 # 📥 个人任务管理（公司版）
 
-邮件驱动的个人任务跟进平台：邮件摄入 → AI 分析 → 任务跟进项（类别/详情/起止时间/执行人/PMO/优先级/长短/子任务）→ 跟进时间线 → 进度推进到 100%。
+邮件驱动的个人任务跟进平台：邮件摄入 → AI 分析 → 任务跟进项（类别/详情/起止时间/执行人/提出方/优先级/长短/子任务）→ 跟进时间线 → 进度推进到 100%。
 
 > 分支说明：`home` = 家庭个人版（存量）；`master` = 本公司版本。两者历史独立。
 > 零 npm 依赖，Node 22+ 直接运行；数据契约见文末「云端协议」。
@@ -55,8 +55,8 @@ HOST=127.0.0.1 node server.js   # 仅本机访问（网络层绑定 + 应用层�
   "consumedOps": ["op-..."],
   "tasks": [{
     "id": "t-xxx", "name": "...", "category": "...", "detail": "...",
-    "startDate": "YYYY-MM-DD", "dueDate": "YYYY-MM-DD", "feedbackDate": "YYYY-MM-DD",
-    "executor": "我", "pmo": "张三", "pmoEmail": "...",
+    "startDate": "YYYY-MM-DD", "dueDate": "YYYY-MM-DD（完成与反馈共用此期限）",
+    "executor": "我", "proposer": "张三", "proposerEmail": "...",
     "priority": "紧急|高|中|低", "term": "短期|长期", "status": "进行中|已完成|搁置",
     "progress": 45,
     "subtasks": [{ "id": "s-xxx", "title": "初稿整理", "eta": "YYYY-MM-DD", "done": false }],

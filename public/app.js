@@ -1,5 +1,5 @@
 /* 个人任务管理（公司版）前端 */
-const APP_VERSION = "v2026-12-03.3";
+const APP_VERSION = "v2026-12-03.4";
 window.APP_VERSION = APP_VERSION;
 console.log("[任务管理] 前端版本:", APP_VERSION);
 const $ = (id) => document.getElementById(id);
@@ -57,7 +57,7 @@ function renderDashboard() {
   const over = doing.filter((t) => { const l = daysLeft(t.dueDate); return l !== null && l < 0; });
   const done = tasks.filter((t) => t.status === "已完成");
 
-  const pmos = [...new Set(tasks.map((t) => t.pmo).filter(Boolean))];
+  const pmos = [...new Set(tasks.map((t) => t.proposer).filter(Boolean))];
   $("main").innerHTML = `
     <div class="stats">
       <div class="stat accent"><div class="num">${doing.length}</div><div class="label">进行中</div></div>
@@ -68,19 +68,19 @@ function renderDashboard() {
     </div>
     <div class="filters">
       <select id="fp-prio"><option value="">全部优先级</option>${["紧急","高","中","低"].map((p) => `<option ${filterPrio===p?"selected":""}>${p}</option>`).join("")}</select>
-      <select id="fp-pmo"><option value="">全部 PMO</option>${pmos.map((p) => `<option ${filterPmo===p?"selected":""}>${esc(p)}</option>`).join("")}</select>
+      <select id="fp-pmo"><option value="">全部提出方</option>${pmos.map((p) => `<option ${filterPmo===p?"selected":""}>${esc(p)}</option>`).join("")}</select>
       <select id="fp-status"><option value="">全部状态</option>${["进行中","已完成","搁置"].map((s) => `<option ${filterStatus===s?"selected":""}>${s}</option>`).join("")}</select>
       <span class="muted" style="margin-left:auto">同步：上次推送 ${fmt(SYNC.lastPushAt)} · 上次拉取 ${fmt(SYNC.lastPullAt)} · 待推送 ${SYNC.pendingOps} 条</span>
     </div>
     <div class="cards">` +
-    tasks.filter((t) => (!filterPrio || t.priority === filterPrio) && (!filterPmo || t.pmo === filterPmo) && (!filterStatus || t.status === filterStatus))
+    tasks.filter((t) => (!filterPrio || t.priority === filterPrio) && (!filterPmo || t.proposer === filterPmo) && (!filterStatus || t.status === filterStatus))
       .map((t) => `
       <div class="card" data-id="${t.id}">
         <div class="card-top">
           <span class="card-name">${esc(t.name) || "未命名"}</span>
           <span class="prio ${prioCls(t)}">${esc(t.priority)}</span>
         </div>
-        <div class="card-def">${esc(t.category || "—")} · ${esc(t.pmo ? "PMO " + t.pmo : "PMO 未定")}</div>
+        <div class="card-def">${esc(t.category || "—")} · ${esc(t.proposer ? "提出方 " + t.proposer : "提出方未定")}</div>
         <div class="progress-row"><div class="progress-track"><div class="progress-fill" style="width:${t.progress || 0}%"></div></div><span class="progress-num">${t.progress || 0}%</span></div>
         <div class="card-foot"><span>${dueHtml(t)}</span><span>${esc(t.term)} · 子任务 ${(t.subtasks||[]).filter(s=>s.done).length}/${(t.subtasks||[]).length}</span></div>
       </div>`).join("") +
@@ -129,9 +129,8 @@ function renderDrawer() {
       <span class="k">类别</span><input id="e-category" value="${esc(t.category)}" />
       <span class="k">开始时间</span><input type="date" id="e-start" value="${fmt(t.startDate)}" />
       <span class="k">截止完成</span><input type="date" id="e-due" value="${fmt(t.dueDate)}" />
-      <span class="k">反馈时间</span><input type="date" id="e-feedback" value="${fmt(t.feedbackDate)}" />
       <span class="k">跟进执行人</span><input id="e-executor" value="${esc(t.executor)}" />
-      <span class="k">PMO</span><div style="display:flex;gap:6px"><input id="e-pmo" value="${esc(t.pmo)}" style="flex:1" /><input id="e-pmoemail" value="${esc(t.pmoEmail)}" placeholder="邮箱" style="width:170px;flex:none;border:1px solid var(--border);border-radius:7px;padding:4px 9px;font-size:12.5px;font-family:inherit" /></div>
+      <span class="k">提出方</span><div style="display:flex;gap:6px"><input id="e-proposer" value="${esc(t.proposer)}" style="flex:1" /><input id="e-proposeremail" value="${esc(t.proposerEmail)}" placeholder="邮箱" style="width:170px;flex:none;border:1px solid var(--border);border-radius:7px;padding:4px 9px;font-size:12.5px;font-family:inherit" /></div>
       <span class="k">优先级</span><select id="e-priority">${["紧急","高","中","低"].map((p) => `<option ${p === t.priority ? "selected" : ""}>${p}</option>`).join("")}</select>
       <span class="k">类型</span><select id="e-term">${["短期","长期"].map((p) => `<option ${p === t.term ? "selected" : ""}>${p}</option>`).join("")}</select>
       <span class="k">状态</span><select id="e-status">${["进行中","已完成","搁置"].map((p) => `<option ${p === t.status ? "selected" : ""}>${p}</option>`).join("")}</select>
@@ -178,8 +177,8 @@ function renderDrawer() {
       try { await api("/api/ops", "POST", { type: "patch", payload: { taskId: t.id, [key]: val } }); markSaved(); await refresh(); } catch (err) { markSaved(err.message); }
     });
   bind("e-detail", "detail"); bind("e-category", "category"); bind("e-start", "startDate");
-  bind("e-due", "dueDate"); bind("e-feedback", "feedbackDate"); bind("e-executor", "executor");
-  bind("e-pmo", "pmo"); bind("e-pmoemail", "pmoEmail"); bind("e-priority", "priority");
+  bind("e-due", "dueDate"); bind("e-executor", "executor");
+  bind("e-proposer", "proposer"); bind("e-proposeremail", "proposerEmail"); bind("e-priority", "priority");
   bind("e-term", "term"); bind("e-status", "status");
   $("e-progress").addEventListener("change", async (e) => {
     try { await api("/api/ops", "POST", { type: "followup", payload: { taskId: t.id, summary: "手动调整进度", progressTo: Number(e.target.value) || 0 } }); markSaved(); await refresh(); } catch (err) { markSaved(err.message); }
@@ -267,8 +266,8 @@ async function doAnalyze(payload) {
     .concat((STORE.tasks || []).filter((t) => t.status !== "已完成").map((t) => `<option value="${t.id}">追加跟进：${esc(t.name)}</option>`));
   $("f-match").innerHTML = opts.join("");
   $("f-name").value = f.name; $("f-category").value = f.category; $("f-detail").value = f.detail;
-  $("f-start").value = f.startDate || today(); $("f-due").value = f.dueDate; $("f-feedback").value = f.feedbackDate;
-  $("f-executor").value = f.executor || "我"; $("f-pmo").value = f.pmo; $("f-pmoemail").value = f.pmoEmail;
+  $("f-start").value = f.startDate || today(); $("f-due").value = f.dueDate;
+  $("f-executor").value = f.executor || "我"; $("f-proposer").value = f.proposer; $("f-proposeremail").value = f.proposerEmail;
   $("f-priority").value = f.priority; $("f-term").value = f.term;
   $("f-followup").value = f.followupSummary; $("f-progress").value = f.progressTo == null ? "" : f.progressTo;
   renderSubDraft(f.subtasks || []);
@@ -293,8 +292,8 @@ async function doConfirm() {
   const draftSubs = $("f-subtasks")._list || [];
   const fields = {
     name: $("f-name").value.trim(), category: $("f-category").value.trim(), detail: $("f-detail").value.trim(),
-    startDate: $("f-start").value, dueDate: $("f-due").value, feedbackDate: $("f-feedback").value,
-    executor: $("f-executor").value.trim() || "我", pmo: $("f-pmo").value.trim(), pmoEmail: $("f-pmoemail").value.trim(),
+    startDate: $("f-start").value, dueDate: $("f-due").value,
+    executor: $("f-executor").value.trim() || "我", proposer: $("f-proposer").value.trim(), proposerEmail: $("f-proposeremail").value.trim(),
     priority: $("f-priority").value, term: $("f-term").value,
     followupSummary: $("f-followup").value.trim(),
     progressTo: $("f-progress").value === "" ? null : Number($("f-progress").value),

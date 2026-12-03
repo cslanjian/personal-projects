@@ -483,8 +483,8 @@ const server = http.createServer(async (req, res) => {
         payload = {
           name: f.name, category: f.category, detail: f.detail,
           startDate: f.startDate || new Date().toISOString().slice(0, 10),
-          dueDate: f.dueDate, feedbackDate: f.feedbackDate,
-          executor: f.executor, pmo: f.pmo, pmoEmail: f.pmoEmail,
+          dueDate: f.dueDate,
+          executor: f.executor, proposer: f.proposer, proposerEmail: f.proposerEmail,
           priority: f.priority, term: f.term,
           subtasks: f.subtasks || [],
           progress: f.progressTo || 0,
