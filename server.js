@@ -36,6 +36,7 @@ const MIME = {
 /* ---------- 配置 ---------- */
 let CONFIG = {
   llm: { baseUrl: "", apiKey: "", model: "" },
+  me: { name: "", aliases: "", superior: "" },
   watchDirs: [],
   sync: {
     transport: "folders", // "padb" = 神兵文档 CLI（生产）；"folders" = 本地目录模拟（降级/测试）
@@ -48,7 +49,7 @@ function ensureConfig() {
   try {
     if (fs.existsSync(CONFIG_FILE)) {
       const c = JSON.parse(fs.readFileSync(CONFIG_FILE, "utf8"));
-      CONFIG = { ...CONFIG, ...c, llm: { ...CONFIG.llm, ...(c.llm || {}) }, sync: { ...CONFIG.sync, ...(c.sync || {}), padb: { ...CONFIG.sync.padb, ...(c.sync && c.sync.padb || {}) } } };
+      CONFIG = { ...CONFIG, ...c, llm: { ...CONFIG.llm, ...(c.llm || {}) }, me: { ...CONFIG.me, ...(c.me || {}) }, sync: { ...CONFIG.sync, ...(c.sync || {}), padb: { ...CONFIG.sync.padb, ...(c.sync && c.sync.padb || {}) } } };
     } else {
       fs.writeFileSync(CONFIG_FILE, JSON.stringify(CONFIG, null, 2), "utf8");
     }
@@ -397,6 +398,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET") {
       return sendJSON(res, 200, {
         llm: { baseUrl: CONFIG.llm.baseUrl, apiKey: CONFIG.llm.apiKey ? "已设置" : "", model: CONFIG.llm.model },
+        me: CONFIG.me,
         watchDirs: CONFIG.watchDirs,
         sync: CONFIG.sync,
       });
@@ -408,6 +410,11 @@ const server = http.createServer(async (req, res) => {
         CONFIG.llm.model = String(b.llm.model || "").trim();
         if (b.llm.apiKey && b.llm.apiKey !== "已设置") CONFIG.llm.apiKey = String(b.llm.apiKey).trim();
       }
+      if (b.me) CONFIG.me = {
+        name: String(b.me.name || "").trim().slice(0, 20),
+        aliases: String(b.me.aliases || "").trim().slice(0, 100),
+        superior: String(b.me.superior || "").trim().slice(0, 20),
+      };
       if (b.watchDirs) CONFIG.watchDirs = b.watchDirs.map((d) => String(d).trim()).filter(Boolean).slice(0, 4);
       if (b.sync) {
         CONFIG.sync.transport = b.sync.transport === "padb" ? "padb" : "folders";
@@ -469,16 +476,44 @@ const server = http.createServer(async (req, res) => {
       meta = { from: "", fromEmail: "", subject: "", date: new Date().toISOString().slice(0, 10), messageId: "", ...(b.meta || {}) };
       if (!text.trim()) return sendJSON(res, 400, { error: "内容为空" });
     }
-    const draft = await llm.analyze(CONFIG.llm, { meta, text });
+    const draft = await llm.analyze(CONFIG.llm, { meta, text, me: CONFIG.me });
     if (draft.error) console.warn("[ingest] LLM 调用失败，已降级启发式:", draft.error);
     return sendJSON(res, 200, { meta, draft });
   }
 
   if (pathname === "/api/ingest/confirm" && req.method === "POST") {
     const b = await readJSON(req);
-    const f = b.fields || {};
     const meta = b.meta || {};
     const source = meta.subject || meta.from ? { kind: "email", from: meta.from || "", fromEmail: meta.fromEmail || "", subject: meta.subject || "", date: meta.date || "" } : { kind: "manual" };
+
+    /* 会议纪要模式：批量入库多待办 */
+    if (Array.isArray(b.tasks) && b.tasks.length) {
+      const common = b.common || {};
+      const data = store.read(MIRROR) || store.emptyStore();
+      const imported = [];
+      const todayStr = new Date().toISOString().slice(0, 10);
+      for (const t of b.tasks) {
+        const name = String(t.name || "").trim();
+        if (!name) continue;
+        let term = "短期";
+        const sd = todayStr, dd = String(t.dueDate || "");
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dd) && (new Date(dd) - new Date(sd)) / 864e5 > 30) term = "长期";
+        const payload = {
+          name, category: String(common.category || "会议纪要"), detail: String(t.detail || ""),
+          startDate: sd, dueDate: dd, executor: "我",
+          proposer: String(common.proposer || "").trim() || (meta.from || "").replace(/<.*>/, "").trim(),
+          proposerEmail: meta.fromEmail || "", priority: t.priority || "中", term,
+          subtasks: [], progress: 0, source,
+        };
+        const r = applyLocalOp("create", payload, source);
+        imported.push(r.applied.taskId);
+      }
+      if (!imported.length) return sendJSON(res, 400, { error: "没有可入库的待办（名称均为空）" });
+      return sendJSON(res, 200, { ok: true, imported: imported.length });
+    }
+
+    /* 单任务模式 */
+    const f = b.fields || {};
     try {
       let type, payload;
       if (b.matchTaskId) {

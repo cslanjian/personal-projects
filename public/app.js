@@ -1,5 +1,5 @@
 /* 个人任务管理（公司版）前端 */
-const APP_VERSION = "v2026-12-03.4";
+const APP_VERSION = "v2026-12-04.1";
 window.APP_VERSION = APP_VERSION;
 console.log("[任务管理] 前端版本:", APP_VERSION);
 const $ = (id) => document.getElementById(id);
@@ -125,7 +125,8 @@ function renderDrawer() {
       <div class="prog-wrap"><div class="progress-track"><div class="progress-fill" style="width:${t.progress || 0}%"></div></div><div class="prog-num">${t.progress || 0}%</div></div>
     </div>
     <div class="kv">
-      <span class="k">任务详情</span><input id="e-detail" value="${esc(t.detail)}" />
+      <span class="k">任务详情</span><textarea id="e-detail" rows="3" style="min-height:52px">${esc(t.detail)}</textarea>
+      <span class="k">创建于</span><span class="muted">${esc((t.createdAt || "").slice(5, 16).replace("T", " "))}</span>
       <span class="k">类别</span><input id="e-category" value="${esc(t.category)}" />
       <span class="k">开始时间</span><input type="date" id="e-start" value="${fmt(t.startDate)}" />
       <span class="k">截止完成</span><input type="date" id="e-due" value="${fmt(t.dueDate)}" />
@@ -162,7 +163,7 @@ function renderDrawer() {
     <div class="timeline">
       ${fus.map((f, i) => `
         <div class="tl-item ${i === fus.length - 1 && f.source && f.source.kind === "email" && f.summary && f.summary.includes("任务创建") ? "origin" : ""}">
-          <div class="tl-head"><b>${(f.ts || "").slice(0, 10)}</b>
+          <div class="tl-head"><b>${esc((f.ts || "").slice(5, 16).replace("T", " "))}</b>
             ${f.source && f.source.kind === "email" ? `· 邮件 · ${esc(f.source.from || f.source.subject || "")}` : "· 手动"}
           </div>
           <div class="tl-body">${esc(f.summary || "")}</div>
@@ -176,8 +177,7 @@ function renderDrawer() {
       const val = transform ? transform(e.target.value) : e.target.value;
       try { await api("/api/ops", "POST", { type: "patch", payload: { taskId: t.id, [key]: val } }); markSaved(); await refresh(); } catch (err) { markSaved(err.message); }
     });
-  bind("e-detail", "detail"); bind("e-category", "category"); bind("e-start", "startDate");
-  bind("e-due", "dueDate"); bind("e-executor", "executor");
+  bind("e-detail", "detail"); bind("e-category", "category"); bind("e-start", "startDate");  bind("e-due", "dueDate"); bind("e-executor", "executor");
   bind("e-proposer", "proposer"); bind("e-proposeremail", "proposerEmail"); bind("e-priority", "priority");
   bind("e-term", "term"); bind("e-status", "status");
   $("e-progress").addEventListener("change", async (e) => {
@@ -255,24 +255,70 @@ async function doAnalyze(payload) {
   } finally {
     $("ingest-analyze").disabled = false;
   }
-}function showConfirm(r) {
-  const f = r.draft.fields;
+}
+function showConfirm(r) {
+  const d = r.draft;
   lastIngestMeta = r.meta;
   $("confirm-meta").innerHTML =
     `来源：${esc((r.meta.from || "粘贴文本"))} ${esc(r.meta.subject ? "· " + r.meta.subject : "")} ${esc(r.meta.date || "")}` +
-    (r.draft.byHeuristic ? ` <span class="chip" style="color:var(--warn)">启发式（未配置 LLM）</span>` : "");
-  // 归属选择
-  const opts = [`<option value="">🆕 新建任务</option>`]
-    .concat((STORE.tasks || []).filter((t) => t.status !== "已完成").map((t) => `<option value="${t.id}">追加跟进：${esc(t.name)}</option>`));
-  $("f-match").innerHTML = opts.join("");
-  $("f-name").value = f.name; $("f-category").value = f.category; $("f-detail").value = f.detail;
-  $("f-start").value = f.startDate || today(); $("f-due").value = f.dueDate;
-  $("f-executor").value = f.executor || "我"; $("f-proposer").value = f.proposer; $("f-proposeremail").value = f.proposerEmail;
-  $("f-priority").value = f.priority; $("f-term").value = f.term;
-  $("f-followup").value = f.followupSummary; $("f-progress").value = f.progressTo == null ? "" : f.progressTo;
-  renderSubDraft(f.subtasks || []);
+    (d.byHeuristic ? ` <span class="chip" style="color:var(--warn)">启发式（未配置 LLM）</span>` : "");
   $("confirm-msg").textContent = "";
+
+  /* 会议纪要多待办模式 */
+  if (d.kind === "meeting" && Array.isArray(d.tasks) && d.tasks.length) {
+    $("single-fields").classList.add("hidden");
+    $("meeting-area").classList.remove("hidden");
+    const fromName = (r.meta.from || "").replace(/<.*>/, "").trim();
+    $("m-proposer").value = fromName || d.proposer || "";
+    renderMeetingDrafts(d.tasks);
+  } else {
+    $("meeting-area").classList.add("hidden");
+    $("single-fields").classList.remove("hidden");
+    const f = d.fields;
+    const opts = [`<option value="">🆕 新建任务</option>`]
+      .concat((STORE.tasks || []).filter((t) => t.status !== "已完成").map((t) => `<option value="${t.id}">追加跟进：${esc(t.name)}</option>`));
+    $("f-match").innerHTML = opts.join("");
+    $("f-name").value = f.name; $("f-category").value = f.category; $("f-detail").value = f.detail;
+    $("f-start").value = f.startDate || today(); $("f-due").value = f.dueDate;
+    $("f-executor").value = f.executor || "我"; $("f-proposer").value = f.proposer; $("f-proposeremail").value = f.proposerEmail;
+    $("f-priority").value = f.priority; $("f-term").value = f.term;
+    $("f-followup").value = f.followupSummary; $("f-progress").value = f.progressTo == null ? "" : f.progressTo;
+    renderSubDraft(f.subtasks || []);
+  }
   $("confirm-overlay").classList.remove("hidden");
+}
+function renderMeetingDrafts(tasks) {
+  // 初始化勾选态：与我相关（direct/via_superior）默认勾选，之后由用户交互更新
+  tasks.forEach((t) => { if (t.checked === undefined) t.checked = t.relatedToMe !== "none"; });
+  const chipOf = (rel) => rel === "direct"
+    ? '<span class="owner-chip oc-self">指派给我</span>'
+    : rel === "via_superior"
+      ? '<span class="owner-chip oc-sup">上级被指派</span>'
+      : '<span class="owner-chip oc-other">他人负责</span>';
+  $("meeting-list").innerHTML = tasks.map((t, i) => `
+    <div class="draft-row">
+      <input type="checkbox" data-i="${i}" class="draft-ck" ${t.relatedToMe !== "none" ? "checked" : ""} />
+      <div class="d-main">
+        <input type="text" data-i="${i}" data-k="name" value="${esc(t.name)}" placeholder="待办名称" />
+        <div class="draft-meta">
+          ${chipOf(t.relatedToMe)}
+          <span>负责人</span><input type="text" data-i="${i}" data-k="owner" value="${esc(t.owner)}" style="width:90px" />
+          <span>截止</span><input type="date" data-i="${i}" data-k="dueDate" value="${fmt(t.dueDate)}" />
+          <select data-i="${i}" data-k="priority">${["紧急","高","中","低"].map((p) => `<option ${p === t.priority ? "selected" : ""}>${p}</option>`).join("")}</select>
+        </div>
+      </div>
+      <button class="btn small" data-rm="${i}">✕</button>
+    </div>`).join("") || '<div class="muted">未能从纪要中提取到待办项，可切换为普通文本手动整理</div>';
+  $("meeting-list")._tasks = tasks;
+  $("meeting-list").querySelectorAll("input[data-k], select[data-k]").forEach((inp) =>
+    inp.addEventListener("change", () => { tasks[Number(inp.dataset.i)][inp.dataset.k] = inp.value; })
+  );
+  $("meeting-list").querySelectorAll(".draft-ck").forEach((ck) =>
+    ck.addEventListener("change", () => { tasks[Number(ck.dataset.i)].checked = ck.checked; })
+  );
+  $("meeting-list").querySelectorAll("[data-rm]").forEach((b) =>
+    b.addEventListener("click", () => { tasks.splice(Number(b.dataset.rm), 1); renderMeetingDrafts(tasks); })
+  );
 }
 function renderSubDraft(list) {
   $("f-subtasks").innerHTML = list.map((s, i) => `
@@ -288,6 +334,23 @@ function renderSubDraft(list) {
   $("f-subtasks")._list = list;
 }
 async function doConfirm() {
+  /* 会议纪要批量模式 */
+  if (!$("meeting-area").classList.contains("hidden")) {
+    const tasks = ($("meeting-list")._tasks || []).filter((t) => t.checked && String(t.name || "").trim());
+    if (!tasks.length) { $("confirm-msg").textContent = "请至少勾选一条待办，或填写名称"; return; }
+    try {
+      const r = await api("/api/ingest/confirm", "POST", {
+        tasks,
+        common: { category: $("m-category").value.trim(), proposer: $("m-proposer").value.trim() },
+        meta: lastIngestMeta,
+      });
+      $("confirm-overlay").classList.add("hidden");
+      markSaved(`已入库 ${r.imported} 条会议待办 ✓`);
+      await refresh();
+    } catch (e) { $("confirm-msg").textContent = e.message; }
+    return;
+  }
+  /* 单任务模式 */
   const msg = $("confirm-msg");
   const draftSubs = $("f-subtasks")._list || [];
   const fields = {
@@ -344,6 +407,11 @@ async function openSettings() {
   const c = await api("/api/config");
   $("s-llm-url").value = c.llm.baseUrl; $("s-llm-model").value = c.llm.model; $("s-llm-key").value = "";
   $("s-watch-dirs").value = (c.watchDirs || []).join("\n");
+  if ($("s-me-name")) {
+    $("s-me-name").value = (c.me && c.me.name) || "";
+    $("s-me-alias").value = (c.me && c.me.aliases) || "";
+    $("s-me-superior").value = (c.me && c.me.superior) || "";
+  }
   $("s-out").value = c.sync.outDir; $("s-in").value = c.sync.inDir;
   if ($("s-transport")) {
     $("s-transport").value = c.sync.transport || "padb";
@@ -375,6 +443,9 @@ async function saveSettings() {
     await api("/api/config", "PUT", {
       llm: { baseUrl: $("s-llm-url").value, model: $("s-llm-model").value, apiKey: $("s-llm-key").value },
       watchDirs: $("s-watch-dirs").value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+      me: {
+        name: $("s-me-name").value.trim(), aliases: $("s-me-alias").value.trim(), superior: $("s-me-superior").value.trim(),
+      },
       sync: syncPatch,
     });
     $("settings-overlay").classList.add("hidden");

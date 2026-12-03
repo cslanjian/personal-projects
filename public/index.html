@@ -3,19 +3,19 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>个人任务管理（公司版）</title>
+<title>工作任务看板 WorkBoard</title>
 <link rel="stylesheet" href="style.css" />
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📥</text></svg>" />
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="logo">📥</span> 个人任务管理 <span class="chip" style="margin-left:6px">公司版</span></div>
+  <div class="brand"><span class="logo">🗂️</span> 工作任务看板 <span class="en">WorkBoard</span></div>
   <div class="top-right">
     <button id="btn-sync" class="btn" title="推送指令包 / 拉取云端主库">⇅ 同步</button>
     <span id="sync-chip" class="chip">同步未配置</span>
     <button id="btn-queue" class="btn hidden" title="监听目录捕获的邮件">📬 收件箱 <span id="queue-n">0</span></button>
     <span id="save-state" class="save-state"></span>
-    <button id="btn-ingest" class="btn primary">✉️ 投递邮件</button>
+    <button id="btn-ingest" class="btn primary">📥 任务导入</button>
     <button id="btn-settings" class="btn">⚙️</button>
     <div id="user-area" class="user-area"></div>
   </div>
@@ -67,6 +67,17 @@
     <button class="close-x" id="confirm-close">✕</button>
     <h3>🤖 解析结果 · 确认入库</h3>
     <div id="confirm-meta" class="muted" style="margin-bottom:10px"></div>
+
+    <!-- 会议纪要多待办模式 -->
+    <div id="meeting-area" class="hidden">
+      <div class="f-row"><span class="k">类别</span><input id="m-category" value="会议纪要" /></div>
+      <div class="f-row"><span class="k">提出方</span><input id="m-proposer" /></div>
+      <div class="section-title">待办草案 <span class="muted">（勾选需要入库的项；负责人/期限可直接修改）</span></div>
+      <div id="meeting-list"></div>
+    </div>
+
+    <!-- 单任务模式 -->
+    <div id="single-fields">
     <div class="f-row"><span class="k">归属</span>
       <select id="f-match"></select></div>
     <div class="f-row"><span class="k">任务名称</span><input id="f-name" /></div>
@@ -85,6 +96,7 @@
     <div class="f-row"><span class="k">进度→</span><input id="f-progress" type="number" min="0" max="100" placeholder="留空=不更新" /></div>
     <div class="f-row" style="align-items:flex-start"><span class="k">子任务</span>
       <div id="f-subtasks" class="sub-list"></div></div>
+    </div>
     <div class="auth-msg" id="confirm-msg"></div>
     <button class="btn primary" id="confirm-submit" style="width:100%">✓ 确认入库</button>
   </div>
@@ -107,6 +119,9 @@
     <div class="field"><label>LLM（OpenAI 兼容）Base URL</label><input id="s-llm-url" placeholder="https://…/v1" /></div>
     <div class="row2"><div class="field"><label>模型</label><input id="s-llm-model" placeholder="gpt-4o-mini / 内网模型名" /></div>
     <div class="field"><label>API Key</label><input id="s-llm-key" placeholder="已设置则留空保持不变" /></div></div>
+    <div class="field"><label>我的身份（用于会议纪要分析「哪些待办与我相关」）</label>
+      <div class="row2"><div><input id="s-me-name" placeholder="我的姓名" /></div><div><input id="s-me-alias" placeholder="可能的称呼，逗号分隔，如：兰剑/老米/LJ" /></div></div>
+      <input id="s-me-superior" placeholder="我的上级姓名（上级被指派的待办也会提取给我）" style="margin-top:8px" /></div>
     <div class="field"><label>连通性测试</label>
       <div style="display:flex;gap:10px;align-items:center">
         <button class="btn" id="s-llm-test" type="button">🔌 测试连接</button>

@@ -106,3 +106,17 @@ textarea{resize:vertical}
 .queue-item{border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin-bottom:8px;display:flex;gap:10px;align-items:center}
 .queue-item .qi-main{flex:1;min-width:0}
 .queue-item .qi-sub{font-size:11.5px;color:var(--dim);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ===== 会议待办草案 ===== */
+.en{color:var(--dim);font-size:11px;font-weight:500;letter-spacing:.5px}
+.draft-row{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start}
+.draft-row .d-main{flex:1;min-width:0}
+.draft-row input[type=text],.draft-row select{border:1px solid var(--border);border-radius:7px;padding:5px 9px;font-size:12.5px;font-family:inherit;background:var(--surface);color:var(--text)}
+.draft-row input[type=text]{width:100%}
+.draft-meta{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:11.5px;color:var(--dim);flex-wrap:wrap}
+.draft-meta input[type=text]{width:90px}
+.owner-chip{font-size:10.5px;padding:1px 7px;border-radius:999px;font-weight:600;white-space:nowrap}
+.oc-self{background:var(--accent-soft);color:var(--accent)}
+.oc-sup{background:#fdf2e2;color:var(--warn)}
+.oc-other{background:#f1f3f5;color:var(--dim)}
+.drawer textarea{width:100%;border:1px solid var(--border);border-radius:7px;padding:5px 9px;font-size:12.5px;font-family:inherit;color:var(--text);resize:vertical}
