@@ -1,0 +1,470 @@
+/* 个人任务管理（公司版）前端 */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uidc = () => "c" + Math.random().toString(36).slice(2, 9);
+const today = () => new Date().toISOString().slice(0, 10);
+
+let STORE = { tasks: [] };
+let SYNC = {};
+let authState = { loginRequired: false, loggedIn: false };
+let openId = null;
+let saveTimer = null;
+let lastIngestMeta = null;
+
+/* ---------- 基础 ---------- */
+function fmt(d) { return d ? d.slice(0, 10) : "未定"; }
+function daysLeft(d) {
+  if (!d) return null;
+  return Math.round((new Date(d + "T00:00:00") - new Date(today() + "T00:00:00")) / 864e5);
+}
+function dueHtml(p) {
+  const left = daysLeft(p.dueDate);
+  if (p.status === "已完成") return `已完成`;
+  if (!left) return "截止未定";
+  if (left < 0) return `<span class="due-over">逾期 ${-left} 天</span>`;
+  if (left <= 7) return `<span class="due-soon">剩 ${left} 天</span>`;
+  return `剩 ${left} 天`;
+}
+function prioCls(p) { return p.priority === "紧急" || p.priority === "高" ? "p-hi" : p.priority === "中" ? "p-mid" : "p-low"; }
+
+function markSaved(msg) {
+  $("save-state").textContent = msg || "已保存 ✓";
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => ($("save-state").textContent = ""), 2500);
+}
+async function api(path, method, body) {
+  const res = await fetch(path, {
+    method: method || "GET",
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (res.status === 401 && authState.loginRequired) { showLogin("会话过期，请重新登录"); throw new Error("unauthorized"); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+/* ---------- 视图：仪表盘 ---------- */
+let filterPrio = "", filterPmo = "", filterStatus = "";
+function renderDashboard() {
+  const tasks = STORE.tasks || [];
+  const doing = tasks.filter((t) => t.status === "进行中");
+  const urgent = doing.filter((t) => t.priority === "紧急");
+  const soon = doing.filter((t) => { const l = daysLeft(t.dueDate); return l !== null && l >= 0 && l <= 7; });
+  const over = doing.filter((t) => { const l = daysLeft(t.dueDate); return l !== null && l < 0; });
+  const done = tasks.filter((t) => t.status === "已完成");
+
+  const pmos = [...new Set(tasks.map((t) => t.pmo).filter(Boolean))];
+  $("main").innerHTML = `
+    <div class="stats">
+      <div class="stat accent"><div class="num">${doing.length}</div><div class="label">进行中</div></div>
+      <div class="stat danger"><div class="num">${urgent.length}</div><div class="label">紧急</div></div>
+      <div class="stat warn"><div class="num">${soon.length}</div><div class="label">7 天内截止</div></div>
+      <div class="stat danger"><div class="num">${over.length}</div><div class="label">已逾期</div></div>
+      <div class="stat ok"><div class="num">${done.length}</div><div class="label">已完成</div></div>
+    </div>
+    <div class="filters">
+      <select id="fp-prio"><option value="">全部优先级</option>${["紧急","高","中","低"].map((p) => `<option ${filterPrio===p?"selected":""}>${p}</option>`).join("")}</select>
+      <select id="fp-pmo"><option value="">全部 PMO</option>${pmos.map((p) => `<option ${filterPmo===p?"selected":""}>${esc(p)}</option>`).join("")}</select>
+      <select id="fp-status"><option value="">全部状态</option>${["进行中","已完成","搁置"].map((s) => `<option ${filterStatus===s?"selected":""}>${s}</option>`).join("")}</select>
+      <span class="muted" style="margin-left:auto">同步：上次推送 ${fmt(SYNC.lastPushAt)} · 上次拉取 ${fmt(SYNC.lastPullAt)} · 待推送 ${SYNC.pendingOps} 条</span>
+    </div>
+    <div class="cards">` +
+    tasks.filter((t) => (!filterPrio || t.priority === filterPrio) && (!filterPmo || t.pmo === filterPmo) && (!filterStatus || t.status === filterStatus))
+      .map((t) => `
+      <div class="card" data-id="${t.id}">
+        <div class="card-top">
+          <span class="card-name">${esc(t.name) || "未命名"}</span>
+          <span class="prio ${prioCls(t)}">${esc(t.priority)}</span>
+        </div>
+        <div class="card-def">${esc(t.category || "—")} · ${esc(t.pmo ? "PMO " + t.pmo : "PMO 未定")}</div>
+        <div class="progress-row"><div class="progress-track"><div class="progress-fill" style="width:${t.progress || 0}%"></div></div><span class="progress-num">${t.progress || 0}%</span></div>
+        <div class="card-foot"><span>${dueHtml(t)}</span><span>${esc(t.term)} · 子任务 ${(t.subtasks||[]).filter(s=>s.done).length}/${(t.subtasks||[]).length}</span></div>
+      </div>`).join("") +
+    `</div>` +
+    (tasks.length ? "" : `<div class="empty-hint">还没有任务：点右上角「✉️ 投递邮件」，粘贴邮件正文或选择 .eml 导出文件开始 ✨</div>`);
+
+  $("fp-prio").onchange = (e) => { filterPrio = e.target.value; renderDashboard(); };
+  $("fp-pmo").onchange = (e) => { filterPmo = e.target.value; renderDashboard(); };
+  $("fp-status").onchange = (e) => { filterStatus = e.target.value; renderDashboard(); };
+  document.querySelectorAll("#main .card").forEach((el) => el.addEventListener("click", () => openDetail(el.dataset.id)));
+}
+
+/* ---------- 抽屉：任务跟进项 ---------- */
+function openDetail(id) {
+  openId = id;
+  $("overlay").classList.remove("hidden");
+  $("drawer").classList.remove("hidden");
+  renderDrawer();
+}
+function closeDetail() {
+  openId = null;
+  $("overlay").classList.add("hidden");
+  $("drawer").classList.add("hidden");
+}
+function findTask() { return (STORE.tasks || []).find((t) => t.id === openId); }
+
+function renderDrawer() {
+  const t = findTask();
+  if (!t) return;
+  const subs = t.subtasks || [];
+  const fus = t.followups || [];
+  $("drawer").innerHTML = `
+    <div class="drawer-head">
+      <h2>任务跟进项</h2>
+      <button class="btn danger small" id="d-del">删除</button>
+      <button class="btn small" id="d-close">关闭</button>
+    </div>
+    <div class="detail-top">
+      <div class="d-title"><span class="prio ${prioCls(t)}">${esc(t.priority)}</span>${esc(t.name)}
+        <span class="chip">${esc(t.category || "未分类")}</span><span class="chip">${esc(t.term)}</span><span class="chip">${esc(t.status)}</span>
+      </div>
+      <div class="prog-wrap"><div class="progress-track"><div class="progress-fill" style="width:${t.progress || 0}%"></div></div><div class="prog-num">${t.progress || 0}%</div></div>
+    </div>
+    <div class="kv">
+      <span class="k">任务详情</span><input id="e-detail" value="${esc(t.detail)}" />
+      <span class="k">类别</span><input id="e-category" value="${esc(t.category)}" />
+      <span class="k">开始时间</span><input type="date" id="e-start" value="${fmt(t.startDate)}" />
+      <span class="k">截止完成</span><input type="date" id="e-due" value="${fmt(t.dueDate)}" />
+      <span class="k">反馈时间</span><input type="date" id="e-feedback" value="${fmt(t.feedbackDate)}" />
+      <span class="k">跟进执行人</span><input id="e-executor" value="${esc(t.executor)}" />
+      <span class="k">PMO</span><div style="display:flex;gap:6px"><input id="e-pmo" value="${esc(t.pmo)}" style="flex:1" /><input id="e-pmoemail" value="${esc(t.pmoEmail)}" placeholder="邮箱" style="width:170px;flex:none;border:1px solid var(--border);border-radius:7px;padding:4px 9px;font-size:12.5px;font-family:inherit" /></div>
+      <span class="k">优先级</span><select id="e-priority">${["紧急","高","中","低"].map((p) => `<option ${p === t.priority ? "selected" : ""}>${p}</option>`).join("")}</select>
+      <span class="k">类型</span><select id="e-term">${["短期","长期"].map((p) => `<option ${p === t.term ? "selected" : ""}>${p}</option>`).join("")}</select>
+      <span class="k">状态</span><select id="e-status">${["进行中","已完成","搁置"].map((p) => `<option ${p === t.status ? "selected" : ""}>${p}</option>`).join("")}</select>
+      <span class="k">进度%</span><input type="number" id="e-progress" min="0" max="100" value="${t.progress || 0}" />
+    </div>
+
+    <div class="section-title">子任务 <button class="btn small" id="sub-add">＋ 添加</button></div>
+    ${subs.map((s) => `
+      <div class="sub-row ${s.done ? "done" : ""}">
+        <input type="checkbox" data-sid="${s.id}" ${s.done ? "checked" : ""} />
+        <input type="text" class="t" value="${esc(s.title)}" data-sid="${s.id}" data-k="title" />
+        <input type="date" value="${fmt(s.eta)}" data-sid="${s.id}" data-k="eta" />
+        <button class="btn small" data-del-sub="${s.id}">✕</button>
+      </div>`).join("") || '<div class="muted" style="margin-bottom:10px">暂无子任务</div>'}
+
+    <div class="section-title">追加跟进（手动）</div>
+    <div class="followup-form">
+      <div class="row"><input type="text" id="fu-summary" placeholder="本次跟进说明，如：初稿已发 PMO" /></div>
+      <div class="row">
+        <label class="muted">进度→</label><input type="number" id="fu-progress" min="0" max="100" placeholder="${t.progress || 0}" />
+        <select id="fu-subdone" style="border:1px solid var(--border);border-radius:8px;padding:6px 8px;font-family:inherit;font-size:12.5px;color:var(--dim)">
+          <option value="">标记子任务完成…</option>${subs.filter((s) => !s.done).map((s) => `<option value="${s.id}">${esc(s.title)}</option>`).join("")}
+        </select>
+        <button class="btn primary small" id="fu-submit">记录</button>
+      </div>
+    </div>
+
+    <div class="section-title">跟进时间线 <span class="muted">（邮件自动 + 手动）</span></div>
+    <div class="timeline">
+      ${fus.map((f, i) => `
+        <div class="tl-item ${i === fus.length - 1 && f.source && f.source.kind === "email" && f.summary && f.summary.includes("任务创建") ? "origin" : ""}">
+          <div class="tl-head"><b>${(f.ts || "").slice(0, 10)}</b>
+            ${f.source && f.source.kind === "email" ? `· 邮件 · ${esc(f.source.from || f.source.subject || "")}` : "· 手动"}
+          </div>
+          <div class="tl-body">${esc(f.summary || "")}</div>
+          ${f.progressTo != null && f.progressFrom !== f.progressTo ? `<span class="tl-delta">${f.progressFrom}% → ${f.progressTo}%</span>` : ""}
+        </div>`).join("") || '<div class="muted">暂无跟进记录</div>'}
+    </div>`;
+
+  /* 字段编辑 → patch 指令 */
+  const bind = (id, key, transform) =>
+    $(id).addEventListener("change", async (e) => {
+      const val = transform ? transform(e.target.value) : e.target.value;
+      try { await api("/api/ops", "POST", { type: "patch", payload: { taskId: t.id, [key]: val } }); markSaved(); await refresh(); } catch (err) { markSaved(err.message); }
+    });
+  bind("e-detail", "detail"); bind("e-category", "category"); bind("e-start", "startDate");
+  bind("e-due", "dueDate"); bind("e-feedback", "feedbackDate"); bind("e-executor", "executor");
+  bind("e-pmo", "pmo"); bind("e-pmoemail", "pmoEmail"); bind("e-priority", "priority");
+  bind("e-term", "term"); bind("e-status", "status");
+  $("e-progress").addEventListener("change", async (e) => {
+    try { await api("/api/ops", "POST", { type: "followup", payload: { taskId: t.id, summary: "手动调整进度", progressTo: Number(e.target.value) || 0 } }); markSaved(); await refresh(); } catch (err) { markSaved(err.message); }
+  });
+
+  $("sub-add").onclick = async () => {
+    try { await api("/api/ops", "POST", { type: "patch", payload: { taskId: t.id, newSubtask: { title: "" } } }); markSaved(); await refresh(); } catch (err) { markSaved(err.message); }
+  };
+  $("drawer").querySelectorAll("[data-del-sub]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      try { await api("/api/ops", "POST", { type: "patch", payload: { taskId: t.id, removeSubtaskId: b.dataset.delSub } }); markSaved(); await refresh(); } catch (err) { markSaved(err.message); }
+    })
+  );
+  $("drawer").querySelectorAll('[data-k="title"]').forEach((inp) =>
+    inp.addEventListener("change", async () => {
+      try { await api("/api/ops", "POST", { type: "patch", payload: { taskId: t.id, subtask: { id: inp.dataset.sid, title: inp.value } } }); markSaved(); await refresh(); } catch (err) { markSaved(err.message); }
+    })
+  );
+  $("drawer").querySelectorAll('[data-k="eta"]').forEach((inp) =>
+    inp.addEventListener("change", async () => {
+      try { await api("/api/ops", "POST", { type: "patch", payload: { taskId: t.id, subtask: { id: inp.dataset.sid, eta: inp.value } } }); markSaved(); await refresh(); } catch (err) { markSaved(err.message); }
+    })
+  );
+  $("drawer").querySelectorAll('input[type=checkbox][data-sid]').forEach((c) =>
+    c.addEventListener("change", async () => {
+      try { await api("/api/ops", "POST", { type: "patch", payload: { taskId: t.id, subtask: { id: c.dataset.sid, done: c.checked } } }); markSaved(); await refresh(); } catch (err) { markSaved(err.message); }
+    })
+  );
+
+  $("fu-submit").onclick = async () => {
+    const summary = $("fu-summary").value.trim();
+    const progressTo = $("fu-progress").value === "" ? null : Number($("fu-progress").value);
+    const subdone = $("fu-subdone").value;
+    if (!summary && progressTo == null && !subdone) return;
+    try {
+      await api("/api/ops", "POST", {
+        type: "followup",
+        payload: { taskId: t.id, summary: summary || "手动跟进", progressTo, subtaskDone: subdone ? [subdone] : [] },
+      });
+      markSaved("跟进已记录 ✓"); await refresh();
+    } catch (err) { markSaved(err.message); }
+  };
+
+  $("d-close").onclick = closeDetail;
+  $("d-del").onclick = async () => {
+    if (!confirm(`确定删除任务「${t.name}」？`)) return;
+    await api("/api/ops", "POST", { type: "patch", payload: { taskId: t.id, status: "搁置" } });
+    closeDetail(); await refresh();
+  };
+}
+$("overlay") && $("overlay").addEventListener("click", closeDetail);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDetail(); });
+
+/* ---------- 投递邮件 ---------- */
+let ingestPayload = null; // {meta, draft}
+function openIngest() {
+  $("ingest-msg").textContent = "";
+  $("ingest-text").value = "";
+  $("ingest-file").value = "";
+  $("ingest-overlay").classList.remove("hidden");
+}
+async function doAnalyze(payload) {
+  const msg = $("ingest-msg");
+  msg.textContent = "AI 分析中…";
+  $("ingest-analyze").disabled = true;
+  try {
+    const r = await api("/api/ingest", "POST", payload);
+    lastIngestMeta = r.meta;
+    showConfirm(r);
+    $("ingest-overlay").classList.add("hidden");
+  } catch (e) {
+    msg.textContent = e.message;
+  } finally {
+    $("ingest-analyze").disabled = false;
+  }
+}
+function showConfirm(r) {
+  const f = r.draft.fields;
+  lastIngestMeta = r.meta;
+  $("confirm-meta").innerHTML =
+    `来源：${esc((r.meta.from || "粘贴文本"))} ${esc(r.meta.subject ? "· " + r.meta.subject : "")} ${esc(r.meta.date || "")}` +
+    (r.draft.byHeuristic ? ` <span class="chip" style="color:var(--warn)">启发式（未配置 LLM）</span>` : "");
+  // 归属选择
+  const opts = [`<option value="">🆕 新建任务</option>`]
+    .concat((STORE.tasks || []).filter((t) => t.status !== "已完成").map((t) => `<option value="${t.id}">追加跟进：${esc(t.name)}</option>`));
+  $("f-match").innerHTML = opts.join("");
+  $("f-name").value = f.name; $("f-category").value = f.category; $("f-detail").value = f.detail;
+  $("f-start").value = f.startDate || today(); $("f-due").value = f.dueDate; $("f-feedback").value = f.feedbackDate;
+  $("f-executor").value = f.executor || "我"; $("f-pmo").value = f.pmo; $("f-pmoemail").value = f.pmoEmail;
+  $("f-priority").value = f.priority; $("f-term").value = f.term;
+  $("f-followup").value = f.followupSummary; $("f-progress").value = f.progressTo == null ? "" : f.progressTo;
+  renderSubDraft(f.subtasks || []);
+  $("confirm-msg").textContent = "";
+  $("confirm-overlay").classList.remove("hidden");
+}
+function renderSubDraft(list) {
+  $("f-subtasks").innerHTML = list.map((s, i) => `
+    <div class="sub-row"><input type="text" data-i="${i}" data-k="title" value="${esc(s.title)}" placeholder="子任务" />
+    <input type="date" data-i="${i}" data-k="eta" value="${fmt(s.eta)}" />
+    <button class="btn small" data-rm="${i}">✕</button></div>`).join("") || '<span class="muted">无（可留空，入库后手动添加）</span>';
+  $("f-subtasks").querySelectorAll("input[data-k]").forEach((inp) =>
+    inp.addEventListener("change", () => { list[Number(inp.dataset.i)][inp.dataset.k] = inp.value; })
+  );
+  $("f-subtasks").querySelectorAll("[data-rm]").forEach((b) =>
+    b.addEventListener("click", () => { list.splice(Number(b.dataset.rm), 1); renderSubDraft(list); })
+  );
+  $("f-subtasks")._list = list;
+}
+async function doConfirm() {
+  const msg = $("confirm-msg");
+  const draftSubs = $("f-subtasks")._list || [];
+  const fields = {
+    name: $("f-name").value.trim(), category: $("f-category").value.trim(), detail: $("f-detail").value.trim(),
+    startDate: $("f-start").value, dueDate: $("f-due").value, feedbackDate: $("f-feedback").value,
+    executor: $("f-executor").value.trim() || "我", pmo: $("f-pmo").value.trim(), pmoEmail: $("f-pmoemail").value.trim(),
+    priority: $("f-priority").value, term: $("f-term").value,
+    followupSummary: $("f-followup").value.trim(),
+    progressTo: $("f-progress").value === "" ? null : Number($("f-progress").value),
+    subtasks: draftSubs.filter((s) => s.title && s.title.trim()),
+  };
+  if (!fields.name) { msg.textContent = "任务名称不能为空"; return; }
+  try {
+    const r = await api("/api/ingest/confirm", "POST", { matchTaskId: $("f-match").value || null, fields, meta: lastIngestMeta });
+    $("confirm-overlay").classList.add("hidden");
+    markSaved("任务已入库 ✓");
+    await refresh();
+    if (r.task) openDetail(r.task.id);
+  } catch (e) { msg.textContent = e.message; }
+}
+
+/* ---------- 收件箱 ---------- */
+async function refreshQueue() {
+  try {
+    const r = await api("/api/ingest/queue");
+    $("queue-n").textContent = r.items.length;
+    $("btn-queue").classList.toggle("hidden", r.items.length === 0);
+    return r.items;
+  } catch { return []; }
+}
+async function openQueue() {
+  const items = await refreshQueue();
+  $("queue-list").innerHTML = items.map((it) => `
+    <div class="queue-item">
+      <div class="qi-main">
+        <div style="font-size:13px;font-weight:600">${esc(it.parsed.subject || "(无主题)")}</div>
+        <div class="qi-sub">${esc(it.parsed.fromEmail || "")} · ${esc(it.parsed.date || "")} · ${esc(it.file)} · 正文 ${esc(String(it.parsed.text || "").length)} 字</div>
+      </div>
+      <button class="btn primary small" data-take="${it.id}">分析</button>
+    </div>`).join("") || '<div class="muted">收件箱为空：从邮件客户端导出 .eml 到监听目录即可</div>';
+  $("queue-overlay").classList.remove("hidden");
+  $("queue-list").querySelectorAll("[data-take]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      const r = await api("/api/ingest/queue/take", "POST", { id: b.dataset.take });
+      $("queue-overlay").classList.add("hidden");
+      showConfirm({ meta: r.item.parsed, draft: null, ...{} });
+      // 队列项只有解析结果，直接走 LLM 分析
+      await doAnalyze({ text: r.item.parsed.text || r.item.parsed.subject, forceMeta: false }) .catch(()=>{});
+      lastIngestMeta = r.item.parsed;
+    })
+  );
+}
+
+/* ---------- 设置 ---------- */
+async function openSettings() {
+  const c = await api("/api/config");
+  $("s-llm-url").value = c.llm.baseUrl; $("s-llm-model").value = c.llm.model; $("s-llm-key").value = "";
+  $("s-watch-dirs").value = (c.watchDirs || []).join("\n");
+  $("s-out").value = c.sync.outDir; $("s-in").value = c.sync.inDir;
+  $("settings-msg").textContent = "";
+  $("settings-overlay").classList.remove("hidden");
+}
+async function saveSettings() {
+  try {
+    await api("/api/config", "PUT", {
+      llm: { baseUrl: $("s-llm-url").value, model: $("s-llm-model").value, apiKey: $("s-llm-key").value },
+      watchDirs: $("s-watch-dirs").value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+      sync: { outDir: $("s-out").value.trim(), inDir: $("s-in").value.trim() },
+    });
+    $("settings-overlay").classList.add("hidden");
+    markSaved("设置已保存 ✓");
+    await refresh();
+  } catch (e) { $("settings-msg").textContent = e.message; }
+}
+
+/* ---------- 同步 ---------- */
+async function doSync() {
+  const out = confirm("同步将执行：①推送本地指令包到 sync-out ②从 sync-in 拉取云端主库（自动备份）。继续？");
+  if (!out) return;
+  try {
+    const p = await api("/api/sync/push", "POST");
+    let pl = null;
+    try { pl = await api("/api/sync/pull", "POST"); } catch (e) { pl = { error: e.message }; }
+    const parts = [`推送 ${p.pushed || 0} 条指令`];
+    if (pl && pl.ok) parts.push(`已采纳云端主库（${pl.tasks} 任务，备份 ${pl.backup}）`);
+    if (pl && pl.error) parts.push(`拉取：${pl.error}`);
+    markSaved(parts.join("；"));
+    await refresh();
+  } catch (e) { markSaved(e.message); }
+}
+
+/* ---------- 登录 ---------- */
+function showLogin(err) {
+  $("login-msg").textContent = err || "";
+  $("login-overlay").classList.remove("hidden");
+}
+async function doLogin() {
+  try {
+    await api("/api/auth/login", "POST", { username: $("login-user").value.trim(), password: $("login-pass").value });
+    authState.loggedIn = true;
+    $("login-overlay").classList.add("hidden");
+    await initApp();
+  } catch (e) { showLogin(e.message); }
+}
+function renderUserArea() {
+  const el = $("user-area");
+  if (authState.loginRequired && authState.loggedIn) {
+    el.innerHTML = `<button class="btn small" id="btn-logout">退出</button>`;
+    $("btn-logout").onclick = async () => { await api("/api/auth/logout", "POST"); location.reload(); };
+  } else el.innerHTML = "";
+}
+
+/* ---------- 启动 ---------- */
+async function refresh() {
+  const b = await api("/api/bootstrap");
+  STORE = b.store; SYNC = b.sync;
+  $("sync-chip").textContent = b.llmReady ? `LLM 已配置 · 待推送 ${b.sync.pendingOps} 条` : `LLM 未配置 · 待推送 ${b.sync.pendingOps} 条`;
+  await refreshQueue();
+  if (openId) renderDrawer(); else renderDashboard();
+}
+async function initApp() {
+  renderUserArea();
+  $("btn-ingest").onclick = openIngest;
+  $("btn-settings").onclick = openSettings;
+  $("btn-queue").onclick = openQueue;
+  $("btn-sync").onclick = doSync;
+  $("settings-close").onclick = () => $("settings-overlay").classList.add("hidden");
+  $("settings-save").onclick = saveSettings;
+  $("queue-close").onclick = () => $("queue-overlay").classList.add("hidden");
+  $("confirm-close").onclick = () => $("confirm-overlay").classList.add("hidden");
+  $("confirm-submit").onclick = doConfirm;
+  $("ingest-mode").onchange = (e) => {
+    $("paste-pane").classList.toggle("hidden", e.target.value !== "paste");
+    $("eml-pane").classList.toggle("hidden", e.target.value !== "eml");
+  };
+  $("ingest-analyze").onclick = () => {
+    if ($("ingest-mode").value === "eml") {
+      const f = $("ingest-file").files[0];
+      if (!f) { $("ingest-msg").textContent = "请选择 .eml 文件"; return; }
+      const r = new FileReader();
+      r.onload = () => doAnalyze({ emlBase64: btoa(String.fromCharCode(...new Uint8Array(r.result))) });
+      r.readAsArrayBuffer(f);
+    } else {
+      if (!$("ingest-text").value.trim()) { $("ingest-msg").textContent = "请粘贴邮件内容"; return; }
+      doAnalyze({ text: $("ingest-text").value });
+    }
+  };
+  /* .eml 拖拽 */
+  const dz = $("drop-zone");
+  ["dragover", "dragenter"].forEach((ev) => $("ingest-overlay").addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((ev) => $("ingest-overlay").addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove("over"); }));
+  $("ingest-overlay").addEventListener("drop", (e) => {
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) {
+      $("ingest-mode").value = "eml"; $("ingest-mode").onchange({ target: { value: "eml" } });
+      const dt = new DataTransfer(); dt.items.add(f); $("ingest-file").files = dt.files;
+      $("ingest-msg").textContent = `已选择 ${f.name}，点「AI 分析」`;
+    }
+  });
+
+  $("login-submit").onclick = doLogin;
+  ["login-user", "login-pass"].forEach((id) => $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); }));
+
+  await refresh();
+  setInterval(() => refreshQueue().catch(() => {}), 60000);
+}
+
+(async () => {
+  try {
+    const s = await api("/api/auth/status");
+    authState = s;
+  } catch {}
+  if (authState.loginRequired && !authState.loggedIn) {
+    $("login-user").value = "lanjian";
+    showLogin();
+    $("login-user").focus();
+    $("login-submit").onclick = doLogin;
+    ["login-user", "login-pass"].forEach((id) => $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); }));
+    return;
+  }
+  await initApp();
+})();

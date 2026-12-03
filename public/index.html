@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>个人任务管理（公司版）</title>
+<link rel="stylesheet" href="style.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📥</text></svg>" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">📥</span> 个人任务管理 <span class="chip" style="margin-left:6px">公司版</span></div>
+  <div class="top-right">
+    <button id="btn-sync" class="btn" title="推送指令包 / 拉取云端主库">⇅ 同步</button>
+    <span id="sync-chip" class="chip">同步未配置</span>
+    <button id="btn-queue" class="btn hidden" title="监听目录捕获的邮件">📬 收件箱 <span id="queue-n">0</span></button>
+    <span id="save-state" class="save-state"></span>
+    <button id="btn-ingest" class="btn primary">✉️ 投递邮件</button>
+    <button id="btn-settings" class="btn">⚙️</button>
+    <div id="user-area" class="user-area"></div>
+  </div>
+</header>
+
+<main id="main"></main>
+
+<div id="overlay" class="overlay hidden"></div>
+<aside id="drawer" class="drawer hidden"></aside>
+
+<!-- 登录 -->
+<div id="login-overlay" class="modal-overlay hidden">
+  <div class="modal">
+    <h3>🔐 登录 · 个人任务管理</h3>
+    <div class="field"><label>用户名</label><input type="text" id="login-user" autocomplete="username" /></div>
+    <div class="field"><label>密码</label><input type="password" id="login-pass" autocomplete="current-password" /></div>
+    <div class="auth-msg" id="login-msg"></div>
+    <button class="btn primary" id="login-submit" style="width:100%">登录</button>
+  </div>
+</div>
+
+<!-- 投递邮件 -->
+<div id="ingest-overlay" class="modal-overlay hidden">
+  <div class="modal wide">
+    <h3>✉️ 投递邮件</h3>
+    <div class="field"><label>来源方式</label>
+      <select id="ingest-mode">
+        <option value="paste">粘贴邮件正文/文本</option>
+        <option value="eml">选择 .eml 导出文件</option>
+      </select></div>
+    <div class="field" id="paste-pane"><label>邮件内容</label>
+      <textarea id="ingest-text" placeholder="粘贴邮件正文，或从公司邮件客户端导出 .eml 后选择文件…" style="min-height:130px"></textarea></div>
+    <div class="field hidden" id="eml-pane">
+      <label>.eml 文件（也可拖拽到本弹窗）</label>
+      <input type="file" id="ingest-file" accept=".eml,.txt" />
+      <div id="drop-zone" class="drop-zone">将 .eml 文件拖到这里</div>
+    </div>
+    <div class="auth-msg" id="ingest-msg"></div>
+    <div style="display:flex;gap:10px">
+      <button class="btn" id="ingest-analyze" style="flex:1" disabled>🤖 AI 分析</button>
+    </div>
+  </div>
+</div>
+
+<!-- 解析确认卡 -->
+<div id="confirm-overlay" class="modal-overlay hidden">
+  <div class="modal wide">
+    <button class="close-x" id="confirm-close">✕</button>
+    <h3>🤖 解析结果 · 确认入库</h3>
+    <div id="confirm-meta" class="muted" style="margin-bottom:10px"></div>
+    <div class="f-row"><span class="k">归属</span>
+      <select id="f-match"></select></div>
+    <div class="f-row"><span class="k">任务名称</span><input id="f-name" /></div>
+    <div class="f-row"><span class="k">类别</span><input id="f-category" placeholder="会议纪要 / 安全测试 / 预算…" /></div>
+    <div class="f-row"><span class="k">任务详情</span><input id="f-detail" /></div>
+    <div class="f-row"><span class="k">开始时间</span><input type="date" id="f-start" /></div>
+    <div class="f-row"><span class="k">截止完成</span><input type="date" id="f-due" /></div>
+    <div class="f-row"><span class="k">反馈时间</span><input type="date" id="f-feedback" /></div>
+    <div class="f-row"><span class="k">执行人</span><input id="f-executor" /></div>
+    <div class="f-row"><span class="k">PMO</span><input id="f-pmo" /></div>
+    <div class="f-row"><span class="k">PMO邮箱</span><input id="f-pmoemail" /></div>
+    <div class="f-row"><span class="k">优先级</span>
+      <select id="f-priority"><option>紧急</option><option>高</option><option selected>中</option><option>低</option></select></div>
+    <div class="f-row"><span class="k">类型</span>
+      <select id="f-term"><option selected>短期</option><option>长期</option></select></div>
+    <div class="f-row"><span class="k">跟进说明</span><input id="f-followup" /></div>
+    <div class="f-row"><span class="k">进度→</span><input id="f-progress" type="number" min="0" max="100" placeholder="留空=不更新" /></div>
+    <div class="f-row" style="align-items:flex-start"><span class="k">子任务</span>
+      <div id="f-subtasks" class="sub-list"></div></div>
+    <div class="auth-msg" id="confirm-msg"></div>
+    <button class="btn primary" id="confirm-submit" style="width:100%">✓ 确认入库</button>
+  </div>
+</div>
+
+<!-- 收件箱 -->
+<div id="queue-overlay" class="modal-overlay hidden">
+  <div class="modal wide">
+    <button class="close-x" id="queue-close">✕</button>
+    <h3>📬 收件箱（监听目录捕获）</h3>
+    <div id="queue-list"></div>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div id="settings-overlay" class="modal-overlay hidden">
+  <div class="modal wide">
+    <button class="close-x" id="settings-close">✕</button>
+    <h3>⚙️ 设置</h3>
+    <div class="field"><label>LLM（OpenAI 兼容）Base URL</label><input id="s-llm-url" placeholder="https://…/v1" /></div>
+    <div class="row2"><div class="field"><label>模型</label><input id="s-llm-model" placeholder="gpt-4o-mini / 内网模型名" /></div>
+    <div class="field"><label>API Key</label><input id="s-llm-key" placeholder="已设置则留空保持不变" /></div></div>
+    <div class="field"><label>邮件监听目录（最多 4 个，每行一个；客户端导出 .eml 到这些目录即自动捕获）</label>
+      <textarea id="s-watch-dirs" style="min-height:64px"></textarea></div>
+    <div class="field"><label>sync-out（本地指令包输出目录，MCP 从这里上传）</label><input id="s-out" placeholder="/adhome/…/sync-out" /></div>
+    <div class="field"><label>sync-in（云端主库下载目录，MCP 放 task-store.json 到这里）</label><input id="s-in" placeholder="/adhome/…/sync-in" /></div>
+    <div class="auth-msg" id="settings-msg"></div>
+    <button class="btn primary" id="settings-save" style="width:100%">保存设置</button>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

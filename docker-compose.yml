@@ -1,0 +1,10 @@
+services:
+  task-mgmt:
+    image: task-mgmt:latest
+    build: .
+    container_name: task-mgmt
+    restart: unless-stopped
+    ports:
+      - "4174:4173"
+    volumes:
+      - ./data:/app/data
