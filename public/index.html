@@ -107,6 +107,11 @@
     <div class="field"><label>LLM（OpenAI 兼容）Base URL</label><input id="s-llm-url" placeholder="https://…/v1" /></div>
     <div class="row2"><div class="field"><label>模型</label><input id="s-llm-model" placeholder="gpt-4o-mini / 内网模型名" /></div>
     <div class="field"><label>API Key</label><input id="s-llm-key" placeholder="已设置则留空保持不变" /></div></div>
+    <div class="field"><label>连通性测试</label>
+      <div style="display:flex;gap:10px;align-items:center">
+        <button class="btn" id="s-llm-test" type="button">🔌 测试连接</button>
+        <span id="s-llm-test-result" class="muted"></span>
+      </div></div>
     <div class="field"><label>邮件监听目录（最多 4 个，每行一个；客户端导出 .eml 到这些目录即自动捕获）</label>
       <textarea id="s-watch-dirs" style="min-height:64px"></textarea></div>
     <div class="field"><label>同步传输方式</label>

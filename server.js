@@ -424,6 +424,18 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (pathname === "/api/llm/test" && req.method === "POST") {
+    // 优先用表单当前输入值测试（未保存也可测）；Key 留空时沿用已保存的
+    const b = await readJSON(req);
+    const cfg = { ...CONFIG.llm };
+    if (b.llm) {
+      if (b.llm.baseUrl) cfg.baseUrl = String(b.llm.baseUrl).trim();
+      if (b.llm.model) cfg.model = String(b.llm.model).trim();
+      if (b.llm.apiKey && b.llm.apiKey !== "已设置") cfg.apiKey = String(b.llm.apiKey).trim();
+    }
+    return sendJSON(res, 200, await llm.testLlm(cfg));
+  }
+
   if (pathname === "/api/store" && req.method === "GET") {
     return sendJSON(res, 200, store.read(MIRROR) || store.emptyStore());
   }

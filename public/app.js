@@ -435,6 +435,22 @@ async function initApp() {
   $("btn-queue").onclick = openQueue;
   $("btn-sync").onclick = doSync;
   if ($("s-transport")) $("s-transport").onchange = toggleSyncPanes;
+  if ($("s-llm-test")) $("s-llm-test").onclick = async () => {
+    const el = $("s-llm-test-result");
+    el.textContent = "测试中…（≤30 秒）";
+    try {
+      const r = await api("/api/llm/test", "POST", {
+        llm: { baseUrl: $("s-llm-url").value, model: $("s-llm-model").value, apiKey: $("s-llm-key").value },
+      });
+      el.textContent = r.ok
+        ? `✓ 连接正常 · 模型 ${r.model} · 延迟 ${r.latencyMs}ms`
+        : `✗ ${r.error}`;
+      el.style.color = r.ok ? "var(--ok)" : "var(--danger)";
+    } catch (e) {
+      el.textContent = "✗ " + e.message;
+      el.style.color = "var(--danger)";
+    }
+  };
   if ($("settings-close")) $("settings-close").onclick = () => $("settings-overlay").classList.add("hidden");
   if ($("ingest-close")) $("ingest-close").onclick = () => $("ingest-overlay").classList.add("hidden");
   /* 所有弹窗：点击背景即关闭（登录弹窗除外，强制登录不许点掉） */
