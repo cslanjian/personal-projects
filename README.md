@@ -43,7 +43,7 @@ HOST=127.0.0.1 node server.js   # 仅本机访问（网络层绑定 + 应用层�
 ## 云端协议（Agent skill 需实现）
 
 **读 `ops.json`**：`{version, from:"local", ops:[{id, ts, type, payload, source}]}`，按 `op.id` 幂等消费。
-指令类型：`create`（新建任务，payload 含全部字段与子任务）/ `followup`（追加跟进：summary、progressTo、subtaskDone）/ `patch`（手动字段修订）。
+指令类型：`create`（新建，**payload.id 与本地一致**）/ `followup`（追加跟进：summary、progressTo、subtaskDone）/ `patch`（手动字段修订）/ `delete`（删除任务，主库或归档库）。
 合并规则：**本地手动编辑的结构化字段优先**，云端不得覆盖；云端只追加跟进时间线与进度；冲突按时间戳后写生效。
 
 **写 `task-store.json`**：每次写入前保留 `.bak`；结构：

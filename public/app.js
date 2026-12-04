@@ -85,7 +85,7 @@ function renderDashboard() {
         <div class="card-foot"><span>${dueHtml(t)}</span><span>${esc(t.term)} · 子任务 ${(t.subtasks||[]).filter(s=>s.done).length}/${(t.subtasks||[]).length}</span></div>
       </div>`).join("") +
     `</div>` +
-    (tasks.length ? "" : `<div class="empty-hint">还没有任务：点右上角「✉️ 投递邮件」，粘贴邮件正文或选择 .eml 导出文件开始 ✨</div>`);
+    (tasks.length ? "" : `<div class="empty-hint">还没有任务：点右上角「📥 任务导入」，粘贴邮件正文或选择 .eml 导出文件开始 ✨</div>`);
 
   $("fp-prio").onchange = (e) => { filterPrio = e.target.value; renderDashboard(); };
   $("fp-pmo").onchange = (e) => { filterPmo = e.target.value; renderDashboard(); };
@@ -104,6 +104,7 @@ function closeDetail() {
   openId = null;
   $("overlay").classList.add("hidden");
   $("drawer").classList.add("hidden");
+  renderDashboard(); // 关闭抽屉后主界面立即反映最新数据
 }
 function findTask() { return (STORE.tasks || []).find((t) => t.id === openId); }
 
@@ -224,9 +225,13 @@ function renderDrawer() {
 
   $("d-close").onclick = closeDetail;
   $("d-del").onclick = async () => {
-    if (!confirm(`确定删除任务「${t.name}」？`)) return;
-    await api("/api/ops", "POST", { type: "patch", payload: { taskId: t.id, status: "搁置" } });
-    closeDetail(); await refresh();
+    if (!confirm(`确定删除任务「${t.name}」？删除后本地与云端记录都会移除，不可恢复。`)) return;
+    try {
+      await api("/api/ops", "POST", { type: "delete", payload: { taskId: t.id } });
+      markSaved("已删除 ✓");
+      closeDetail();
+      await refresh();
+    } catch (e) { markSaved(e.message); }
   };
 }
 $("overlay") && $("overlay").addEventListener("click", closeDetail);
@@ -390,14 +395,37 @@ async function openQueue() {
         <div class="qi-sub">${esc(it.parsed.fromEmail || "")} · ${esc(it.parsed.date || "")} · ${esc(it.file)} · 正文 ${esc(String(it.parsed.text || "").length)} 字</div>
       </div>
       <button class="btn primary small" data-take="${it.id}">分析</button>
+      <button class="btn small" data-ignore="${it.id}">忽略</button>
     </div>`).join("") || '<div class="muted">收件箱为空：从邮件客户端导出 .eml 到监听目录即可</div>';
   $("queue-overlay").classList.remove("hidden");
   $("queue-list").querySelectorAll("[data-take]").forEach((b) =>
     b.addEventListener("click", async () => {
-      const r = await api("/api/ingest/queue/take", "POST", { id: b.dataset.take });
-      $("queue-overlay").classList.add("hidden");
-      const parsed = r.item.parsed;
-      await doAnalyze({ text: parsed.text || parsed.subject || "", meta: parsed });
+      b.disabled = true;
+      const restore = () => { b.disabled = false; };
+      try {
+        const r = await api("/api/ingest/queue/take", "POST", { id: b.dataset.take });
+        $("queue-overlay").classList.add("hidden");
+        const parsed = r.item.parsed;
+        await doAnalyze({ text: parsed.text || parsed.subject || "", meta: parsed });
+        // 分析失败未弹出确认卡时，回到队列界面并提示
+        if ($("confirm-overlay").classList.contains("hidden")) {
+          await refreshQueue();
+          await openQueue();
+        }
+      } catch (e) {
+        await refreshQueue(); await openQueue();
+      } finally { restore(); }
+    })
+  );
+  $("queue-list").querySelectorAll("[data-ignore]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      try {
+        await api("/api/ingest/queue/ignore", "POST", { id: b.dataset.ignore });
+        await refreshQueue();
+        if (Number($("queue-n").textContent) === 0) $("queue-overlay").classList.add("hidden");
+        else await openQueue();
+      } catch (e) { b.disabled = false; }
     })
   );
 }
@@ -498,9 +526,10 @@ function renderUserArea() {
 async function refresh() {
   const b = await api("/api/bootstrap");
   STORE = b.store; SYNC = b.sync;
-  $("sync-chip").textContent = b.llmReady ? `LLM 已配置 · 待推送 ${b.sync.pendingOps} 条` : `LLM 未配置 · 待推送 ${b.sync.pendingOps} 条`;
+  $("sync-chip").textContent = b.llmReady ? `LLM 已配置 · 待推送 ${b.sync.pendingOps} 条变更` : `LLM 未配置 · 待推送 ${b.sync.pendingOps} 条变更`;
   await refreshQueue();
-  if (openId) renderDrawer(); else renderDashboard();
+  renderDashboard();
+  if (openId) renderDrawer();
 }
 async function initApp() {
   renderUserArea();

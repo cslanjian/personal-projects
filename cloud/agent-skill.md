@@ -43,7 +43,8 @@
 ### 第 3 步：幂等消费本地指令（ops.json）
 
 - 取 `store.consumedOps`（主库内数组）；对 `ops` 中每条 **`id` 不在 consumedOps** 的指令依次应用：
-  - `create`：payload 含完整任务字段与 subtasks → 按附录 Schema 新增任务到 `tasks` 顶部
+  - `create`：payload 含完整任务字段（**含与本地一致的 id**）与 subtasks → 按附录 Schema 新增任务到 `tasks` 顶部
+  - `delete`：payload 含 taskId → 从主库或归档库中**删除**该任务
     （保留 payload.id 若有；`source` 写入首条 followup：`{kind:"local", summary:"任务创建于本地摄入"}`）
   - `followup`：找到 `payload.taskId` 的任务 → 追加跟进记录
     `{id:"f-"+随机6位, ts:当前时间, source:{kind:"local"}, summary, progressFrom:当前进度, progressTo}`

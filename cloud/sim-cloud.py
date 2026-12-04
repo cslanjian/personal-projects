@@ -39,6 +39,10 @@ def main(out_dir, in_dir):
             continue
         consumed.add(op["id"]); applied += 1
         p = op.get("payload", {})
+        if op["type"] == "delete":
+            byid.pop(p.get("taskId"), None)
+            archive["tasks"] = [t for t in archive["tasks"] if t["id"] != p.get("taskId")]
+            continue
         if op["type"] == "create":
             byid[p["id"]] = {
                 "id": p["id"], "name": p.get("name", ""), "category": p.get("category", ""),

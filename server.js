@@ -551,7 +551,7 @@ const server = http.createServer(async (req, res) => {
         const payload = {
           id: tid,
           name, category: String(common.category || "会议纪要"), detail: String(t.detail || ""),
-          startDate: sd, dueDate: dd, executor: "我",
+          startDate: sd, dueDate: dd, executor: String(t.executor || "").trim() || (CONFIG.me.name || "我"),
           proposer: String(common.proposer || "").trim() || (meta.from || "").replace(/<.*>/, "").trim(),
           proposerEmail: meta.fromEmail || "", priority: t.priority || "中", term,
           subtasks: [], progress: 0, source,
@@ -584,7 +584,7 @@ const server = http.createServer(async (req, res) => {
           name: f.name, category: f.category, detail: f.detail,
           startDate: f.startDate || new Date().toISOString().slice(0, 10),
           dueDate: f.dueDate,
-          executor: f.executor, proposer: f.proposer, proposerEmail: f.proposerEmail,
+          executor: String(f.executor || "").trim() || (CONFIG.me.name || "我"), proposer: f.proposer, proposerEmail: f.proposerEmail,
           priority: f.priority, term: f.term,
           subtasks: f.subtasks || [],
           progress: f.progressTo || 0,
@@ -608,6 +608,17 @@ const server = http.createServer(async (req, res) => {
     const item = queueTake(b.id);
     if (!item) return sendJSON(res, 404, { error: "队列项不存在或已处理" });
     return sendJSON(res, 200, { item });
+  }
+
+  /* 收件箱忽略：指纹级忽略，后续扫描不再捕获 */
+  if (pathname === "/api/ingest/queue/ignore" && req.method === "POST") {
+    const b = await readJSON(req);
+    const item = queueTake(b.id);
+    if (!item) return sendJSON(res, 404, { error: "队列项不存在" });
+    const seen = loadSeen();
+    seen[item.hash] = { file: item.file, dir: item.dir, at: new Date().toISOString(), ignored: true };
+    saveSeen(seen);
+    return sendJSON(res, 200, { ok: true });
   }
 
   /* ---- 同步 ---- */
