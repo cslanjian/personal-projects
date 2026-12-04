@@ -167,6 +167,18 @@
   </div>
 </div>
 
+<!-- 通用确认框 -->
+<div id="app-confirm" class="modal-overlay hidden">
+  <div class="modal" style="width:min(420px,92vw)">
+    <h3 id="app-confirm-title">确认操作</h3>
+    <div id="app-confirm-text" style="font-size:13px;line-height:1.7;margin-bottom:16px;white-space:pre-wrap"></div>
+    <div style="display:flex;gap:10px">
+      <button class="btn" id="app-confirm-cancel" style="flex:1">取消</button>
+      <button class="btn primary" id="app-confirm-ok" style="flex:1">确定</button>
+    </div>
+  </div>
+</div>
+
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /* 个人任务管理（公司版）前端 */
-const APP_VERSION = "v2026-12-04.2";
+const APP_VERSION = "v2026-12-04.3";
 window.APP_VERSION = APP_VERSION;
 console.log("[任务管理] 前端版本:", APP_VERSION);
 const $ = (id) => document.getElementById(id);
@@ -37,6 +37,36 @@ function toast(msg, isErr) {
   el.style.color = isErr ? "var(--danger)" : "";
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => { el.textContent = ""; el.style.color = ""; }, 6000);
+}
+/* 网页内置确认框（替代原生 confirm）：Promise 化，Esc/背景点击=取消 */
+function uiConfirm(opts) {
+  return new Promise((resolve) => {
+    const ov = $("app-confirm");
+    $("app-confirm-title").textContent = (opts && opts.title) || "确认操作";
+    const txt = $("app-confirm-text");
+    if (opts && opts.html) txt.innerHTML = opts.html;
+    else txt.textContent = (opts && opts.text) || "";
+    const ok = $("app-confirm-ok");
+    ok.textContent = (opts && opts.okText) || "确定";
+    ok.className = opts && opts.danger ? "btn danger-solid" : "btn primary";
+    ov.classList.remove("hidden");
+    const done = (v) => {
+      ov.classList.add("hidden");
+      ok.removeEventListener("click", onOk);
+      $("app-confirm-cancel").removeEventListener("click", onCancel);
+      ov.removeEventListener("mousedown", onBackdrop);
+      document.removeEventListener("keydown", onKey);
+      resolve(v);
+    };
+    const onOk = () => done(true);
+    const onCancel = () => done(false);
+    const onBackdrop = (e) => { if (e.target === ov) done(false); };
+    const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); done(false); } };
+    ok.addEventListener("click", onOk);
+    $("app-confirm-cancel").addEventListener("click", onCancel);
+    ov.addEventListener("mousedown", onBackdrop);
+    document.addEventListener("keydown", onKey, true); // 捕获阶段先于全局 Esc 处理
+  });
 }
 function markSaved(msg) {
   toast(msg || "已保存 ✓", false);
@@ -231,7 +261,13 @@ function renderDrawer() {
 
   $("d-close").onclick = closeDetail;
   $("d-del").onclick = async () => {
-    if (!confirm(`确定删除任务「${t.name}」？删除后本地与云端记录都会移除，不可恢复。`)) return;
+    const okDel = await uiConfirm({
+      title: "删除任务",
+      text: `确定删除任务「${t.name}」？\n删除后本地与云端记录都会移除，不可恢复。`,
+      okText: "删除",
+      danger: true,
+    });
+    if (!okDel) return;
     try {
       await api("/api/ops", "POST", { type: "delete", payload: { taskId: t.id } });
       markSaved("已删除 ✓");
@@ -505,8 +541,12 @@ async function saveSettings() {
 
 /* ---------- 同步 ---------- */
 async function doSync() {
-  const out = confirm("同步将执行：①推送本地指令包到 sync-out ②从 sync-in 拉取云端主库（自动备份）。继续？");
-  if (!out) return;
+  const okSync = await uiConfirm({
+    title: "⇅ 同步",
+    text: "将执行：\n① 推送本地指令包到 sync-out\n② 从 sync-in 拉取云端主库（旧数据自动备份）",
+    okText: "开始同步",
+  });
+  if (!okSync) return;
   try {
     const p = await api("/api/sync/push", "POST");
     let pl = null;

@@ -125,3 +125,6 @@ textarea{resize:vertical}
 .oc-sup{background:#fdf2e2;color:var(--warn)}
 .oc-other{background:#f1f3f5;color:var(--dim)}
 .drawer textarea{width:100%;border:1px solid var(--border);border-radius:7px;padding:5px 9px;font-size:12.5px;font-family:inherit;color:var(--text);resize:vertical}
+.btn.danger-solid{background:var(--danger);border-color:var(--danger);color:#fff;font-weight:600}
+.btn.danger-solid:hover{filter:brightness(1.08)}
+#app-confirm-text{color:var(--text)}
