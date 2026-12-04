@@ -7,11 +7,14 @@
 
 1. 幂等消费本地指令，2. 分析今日邮件并更新任务进度，3. 安全地写回主库。
 
-## 你操作的文件（均在网盘「个人任务管理/」目录）
+## 你操作的文档（均在网盘「个人任务管理/」知识库中，内容为纯 JSON）
 
-- `task-store.json` —— **主库，你独占写入**（结构见附录 Schema）
+- `task-store.json`（活跃主库）—— **你独占写入**；仅含进行中/搁置任务；**邮件匹配只比对这里**
+- `task-archive.json`（归档库）—— **你独占写入**；已完成任务移入此处（结构同主库，仅 tasks 数组含义不同）
 - `ops.json` —— 本地指令包，**只读**
 - `run-log.md` —— 每次执行后追加运行摘要（你自己维护）
+
+**轻量化原则**：主库只保留活跃任务，归档不参与邮件匹配——这是为了保证每次执行的速度和上下文占用。
 
 ## 执行步骤（严格按顺序）
 
@@ -25,6 +28,18 @@
 
 写入任何内容之前，把当前 `task-store.json` 原样复制为 `task-store.bak.json`（覆盖旧的）。
 
+### 第 2.5 步：归档迁移（保持主库轻量）
+
+把主库中所有 `status == "已完成"` 的任务移动到 `task-archive.json`：
+- 归档库按 id 去重（同 id 覆盖为较新版本），追加/更新后按 `updatedAt` 倒序
+- 移出后从主库 `tasks` 数组删除
+- 主库因此始终保持只含进行中/搁置任务
+
+### 第 2.6 步：指令包裁剪
+
+消费完 `ops.json` 后，重写 `ops.json` 仅保留**最近 200 条**指令；
+`store.consumedOps` 同步仅保留与保留指令对应的 id（多余的历史 id 一并丢弃，不会导致重复消费）。
+
 ### 第 3 步：幂等消费本地指令（ops.json）
 
 - 取 `store.consumedOps`（主库内数组）；对 `ops` 中每条 **`id` 不在 consumedOps** 的指令依次应用：
@@ -34,6 +49,7 @@
     `{id:"f-"+随机6位, ts:当前时间, source:{kind:"local"}, summary, progressFrom:当前进度, progressTo}`
     → 更新任务 progress；`payload.subtaskDone` 中每个子任务 id 置 done=true；
     progressTo=100 时任务 status 置「已完成」
+  - `patch` / `followup`：先在主库找 `payload.taskId`；找不到则到归档库找（本地也可能修改已归档任务，同样应用并保存归档库）：
   - `patch`：找到任务 → **无条件应用**（这是本地的人工修订，本地优先级最高）：
     payload 中出现的字段直接覆盖；`subtask:{id,...}` 更新对应子任务；
     `newSubtask` 追加子任务；`removeSubtaskId` 删除子任务
@@ -47,8 +63,9 @@
 
 ### 第 5 步：邮件匹配
 
-主库 `store.processedEmails`（数组，存指纹）中已有的指纹直接跳过。
-对剩余邮件，与**状态 ≠ 已完成**的任务做匹配，信号强度依次为：
+只与**主库（活跃任务）**匹配——归档库不参与。
+主库 `store.processedEmails`（数组，存指纹）中已有的指纹直接跳过（保留最近 500 条）。
+对剩余邮件，与主库全部任务做匹配，信号强度依次为：
 
 1. 主题/正文包含任务登记的主题词（见任务对象 `subjectPatterns`，缺省用 name 分词）
 2. 发件人 == 任务的 `proposerEmail` 或 `proposer`
@@ -117,7 +134,9 @@
 - **绝不**为未匹配邮件自行创建任务
 - 文件读写失败（网盘超时等）→ 直接结束本轮，下次定时再跑；不要重试写一半的状态
 
-## 附录：主库 Schema（task-store.json）
+## 附录：Schema
+
+**主库 task-store.json**（仅活跃任务）：
 
 ```json
 {
@@ -141,3 +160,11 @@
   ]
 }
 ```
+
+**归档 task-archive.json**（仅已完成任务，结构与主库相同，tasks 内均为 status="已完成"）：
+
+```json
+{ "version": 1, "updatedAt": "ISO8601", "tasks": [ ...已完成任务对象... ] }
+```
+
+**ops.json**：`{ "version": 1, "from": "local", "ops": [ { "id": "op-xxx", "ts": "ISO", "type": "create|followup|patch", "payload": {...}, "source": {...} } ] }`（消费后裁剪至最近 200 条）

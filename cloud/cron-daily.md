@@ -5,7 +5,7 @@
 
 ---
 
-请立即执行「个人任务管理 · 每日同步与邮件分析」技能（workspace 中的 agent-skill.md），按其中步骤 1→8 完整执行一遍：
+请立即执行「个人任务管理 · 每日同步与邮件分析」技能（workspace 中的 agent-skill.md），按其中步骤完整执行一遍（含 2.5 归档迁移、2.6 指令包裁剪——保持主库轻量）：
 
 1. 读取并校验网盘「个人任务管理/」下的 task-store.json 与 ops.json（任一非法则按技能要求中止并记录 run-log）；
 2. 写前备份 task-store.bak.json；

@@ -22,6 +22,7 @@ const PUBLIC_DIR = path.join(ROOT, "public");
 const DATA_DIR = path.join(ROOT, "data");
 const CONFIG_FILE = path.join(DATA_DIR, "config.json");
 const MIRROR = path.join(DATA_DIR, "task-store.json");
+const ARCHIVE = path.join(DATA_DIR, "task-archive.json");
 const PENDING = path.join(DATA_DIR, "ops-pending.json");
 const STATE = path.join(DATA_DIR, "sync-state.json");
 const BACKUP_DIR = path.join(DATA_DIR, "backups");
@@ -71,8 +72,21 @@ function ensureStore() {
     store.save(MIRROR, store.emptyStore());
     console.log("[store] 已创建本地主库镜像 data/task-store.json");
   }
+  if (!fs.existsSync(ARCHIVE)) {
+    fs.writeFileSync(ARCHIVE, JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), tasks: [] }, null, 2), "utf8");
+    console.log("[store] 已创建归档镜像 data/task-archive.json");
+  }
   if (!fs.existsSync(PENDING)) fs.writeFileSync(PENDING, JSON.stringify({ ops: [] }, null, 2), "utf8");
   if (!fs.existsSync(STATE)) fs.writeFileSync(STATE, JSON.stringify({ pushedOps: [], lastPullAt: "", lastPushAt: "" }, null, 2), "utf8");
+}
+function readArchived() {
+  return store.read(ARCHIVE) || { version: 1, updatedAt: "", tasks: [] };
+}
+/* 合并视图：活跃 + 归档（供 UI 渲染；按 id 查找也覆盖归档） */
+function mergedStore() {
+  const a = store.read(MIRROR) || store.emptyStore();
+  const ar = readArchived();
+  return { ...a, tasks: [...a.tasks, ...ar.tasks], archivedCount: ar.tasks.length };
 }
 function readPending() {
   try { return JSON.parse(fs.readFileSync(PENDING, "utf8")); } catch { return { ops: [] }; }
@@ -87,16 +101,21 @@ function writeState(s) {
   fs.writeFileSync(STATE, JSON.stringify(s, null, 2), "utf8");
 }
 
-/* 本地立即应用一条指令：改镜像 + 追加到待推送指令流 */
+/* 本地立即应用一条指令：改镜像（活跃或归档）+ 追加到待推送指令流 */
 function applyLocalOp(type, payload, source) {
-  const data = store.read(MIRROR) || store.emptyStore();
+  const active = store.read(MIRROR) || store.emptyStore();
+  let target = active, inArchive = false;
+  if (type !== "create" && !active.tasks.some((t) => t.id === payload.taskId)) {
+    const arch = readArchived();
+    if (arch.tasks.some((t) => t.id === payload.taskId)) { target = arch; inArchive = true; }
+  }
   const op = { id: "op-" + crypto.randomBytes(5).toString("hex"), ts: new Date().toISOString(), type, payload, source };
-  const applied = store.applyOp(data, op);
-  store.save(MIRROR, data);
+  const applied = store.applyOp(target, op);
+  store.save(target === active ? MIRROR : ARCHIVE, target);
   const pend = readPending();
   pend.ops.push(op);
   writePending(pend.ops);
-  return { op, applied };
+  return { op, applied, inArchive };
 }
 
 /* ---------- 收件箱队列（监听目录里的 .eml） ---------- */
@@ -192,7 +211,7 @@ function syncStatus() {
     pendingOps: unpushed.length,
     outDir: CONFIG.sync.outDir,
     inDir: CONFIG.sync.inDir,
-    padb: { tool: padb.tool, project: padb.project, opsDocId: padb.opsDocId, storeDocId: padb.storeDocId },
+    padb: { tool: padb.tool, project: padb.project, opsDocId: padb.opsDocId, storeDocId: padb.storeDocId, archiveDocId: padb.archiveDocId || "" },
   };
 }
 
@@ -271,9 +290,36 @@ async function padbPull() {
   return { ok: true, tasks: remote.tasks.length, backup: bak };
 }
 
+/* 归档库拉取：padb get-doc 或 folders 读 task-archive.json（可选，未配置/不存在则跳过） */
+async function padbPullArchive() {
+  const t = CONFIG.sync.padb || {};
+  if (!t.tool || !t.archiveDocId) return { skipped: "未配置 archiveDocId" };
+  const { runCmd, extractJsonText } = require("./lib/transport");
+  const r = await runCmd(t.tool, ["wizard-doc", "get-doc", t.archiveDocId]);
+  if (!r.ok) return { skipped: "get-doc 失败" };
+  let remote;
+  try { remote = JSON.parse(extractJsonText(r.stdout)); } catch { return { skipped: "归档内容非法，跳过" }; }
+  if (!remote || !Array.isArray(remote.tasks)) return { skipped: "归档结构非法，跳过" };
+  const bak = store.backup(ARCHIVE, BACKUP_DIR);
+  fs.writeFileSync(ARCHIVE, JSON.stringify(remote, null, 2), "utf8");
+  console.log(`[sync][padb] 已采纳归档库（${remote.tasks.length} 个已完成任务）`);
+  return { tasks: remote.tasks.length, backup: bak };
+}
+function foldersPullArchive() {
+  const inDir = CONFIG.sync.inDir;
+  if (!inDir) return { skipped: "未配置 inDir" };
+  const file = path.join(inDir, "task-archive.json");
+  if (!fs.existsSync(file)) return { skipped: "云端尚未产出归档" };
+  let remote;
+  try { remote = JSON.parse(fs.readFileSync(file, "utf8")); } catch { return { skipped: "归档内容非法，跳过" }; }
+  if (!remote || !Array.isArray(remote.tasks)) return { skipped: "归档结构非法，跳过" };
+  const bak = store.backup(ARCHIVE, BACKUP_DIR);
+  fs.writeFileSync(ARCHIVE, JSON.stringify(remote, null, 2), "utf8");
+  return { tasks: remote.tasks.length, backup: bak };
+}
+
 function syncPush() {
-  const outDir = CONFIG.sync.outDir;
-  if (!outDir) return { error: "未配置 sync.outDir" };
+  const outDir = CONFIG.sync.outDir;  if (!outDir) return { error: "未配置 sync.outDir" };
   fs.mkdirSync(outDir, { recursive: true });
   const s = readState();
   const pend = readPending();
@@ -388,7 +434,7 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === "/api/bootstrap") {
     return sendJSON(res, 200, {
-      store: store.read(MIRROR) || store.emptyStore(),
+      store: mergedStore(),
       sync: syncStatus(),
       queueCount: queueList().length,
       llmReady: !!(CONFIG.llm.baseUrl && CONFIG.llm.model),
@@ -423,7 +469,7 @@ const server = http.createServer(async (req, res) => {
         if (b.sync.outDir !== undefined) CONFIG.sync.outDir = String(b.sync.outDir).trim();
         if (b.sync.inDir !== undefined) CONFIG.sync.inDir = String(b.sync.inDir).trim();
         CONFIG.sync.padb = { ...CONFIG.sync.padb, ...(b.sync.padb || {}) };
-        for (const k of ["tool", "project", "opsDocId", "storeDocId"]) {
+        for (const k of ["tool", "project", "opsDocId", "storeDocId", "archiveDocId"]) {
           if (CONFIG.sync.padb[k] !== undefined) CONFIG.sync.padb[k] = String(CONFIG.sync.padb[k] || "").trim();
         }
       }
@@ -446,15 +492,16 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === "/api/store" && req.method === "GET") {
-    return sendJSON(res, 200, store.read(MIRROR) || store.emptyStore());
+    return sendJSON(res, 200, mergedStore());
   }
 
   /* 手动指令：patch / followup / create */
   if (pathname === "/api/ops" && req.method === "POST") {
     const b = await readJSON(req);
+    if (b.type === "create" && b.payload && !b.payload.id) b.payload.id = store.uid("t");
     try {
       const r = applyLocalOp(b.type, b.payload || {}, { kind: "manual" });
-      return sendJSON(res, 200, { ok: true, opId: r.op.id, task: (store.read(MIRROR).tasks.find((t) => t.id === (r.applied && r.applied.taskId) || t.id === b.payload.taskId)) || null });
+      return sendJSON(res, 200, { ok: true, opId: r.op.id, task: mergedStore().tasks.find((t) => t.id === (r.applied && r.applied.taskId) || t.id === b.payload.taskId) || null });
     } catch (e) {
       return sendJSON(res, 400, { error: e.message });
     }
@@ -497,10 +544,12 @@ const server = http.createServer(async (req, res) => {
       for (const t of b.tasks) {
         const name = String(t.name || "").trim();
         if (!name) continue;
+        const tid = String(t.id || "").trim() || store.uid("t");
         let term = "短期";
         const sd = todayStr, dd = String(t.dueDate || "");
         if (/^\d{4}-\d{2}-\d{2}$/.test(dd) && (new Date(dd) - new Date(sd)) / 864e5 > 30) term = "长期";
         const payload = {
+          id: tid,
           name, category: String(common.category || "会议纪要"), detail: String(t.detail || ""),
           startDate: sd, dueDate: dd, executor: "我",
           proposer: String(common.proposer || "").trim() || (meta.from || "").replace(/<.*>/, "").trim(),
@@ -516,6 +565,7 @@ const server = http.createServer(async (req, res) => {
 
     /* 单任务模式 */
     const f = b.fields || {};
+    if (!f.id) f.id = store.uid("t"); // 本地预生成任务 ID，云端 create 指令共用同一 ID
     try {
       let type, payload;
       if (b.matchTaskId) {
@@ -530,6 +580,7 @@ const server = http.createServer(async (req, res) => {
       } else {
         type = "create";
         payload = {
+          id: f.id,
           name: f.name, category: f.category, detail: f.detail,
           startDate: f.startDate || new Date().toISOString().slice(0, 10),
           dueDate: f.dueDate,
@@ -541,8 +592,7 @@ const server = http.createServer(async (req, res) => {
         };
       }
       const r = applyLocalOp(type, payload, source);
-      const s = store.read(MIRROR);
-      const task = s.tasks.find((t) => t.id === (r.applied && r.applied.taskId) || t.id === b.matchTaskId);
+      const task = mergedStore().tasks.find((t) => t.id === (r.applied && r.applied.taskId) || t.id === b.matchTaskId);
       return sendJSON(res, 200, { ok: true, opId: r.op.id, task });
     } catch (e) {
       return sendJSON(res, 400, { error: e.message });
@@ -568,6 +618,12 @@ const server = http.createServer(async (req, res) => {
   }
   if (pathname === "/api/sync/pull" && req.method === "POST") {
     const r = CONFIG.sync.transport === "padb" ? await padbPull() : syncPull();
+    // 归档库拉取（两种传输共用逻辑：从 sync-in 或 padb 读 task-archive）
+    let archResult = null;
+    try {
+      archResult = CONFIG.sync.transport === "padb" ? await padbPullArchive() : foldersPullArchive();
+    } catch (e) { archResult = { error: String(e.message || e) }; }
+    if (r.ok !== false) r.archive = archResult && (archResult.tasks != null ? archResult.tasks : (archResult.error || "未配置"));
     return sendJSON(res, r.error ? 400 : 200, r);
   }
 
