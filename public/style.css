@@ -100,6 +100,11 @@ textarea{resize:vertical}
 .f-row{display:grid;grid-template-columns:76px 1fr;gap:8px;font-size:12.5px;margin-bottom:7px;align-items:center}
 .f-row .k{color:var(--dim)}
 .f-row input,.f-row select{border:1px solid var(--border);border-radius:7px;padding:5px 9px;font-size:12.5px;font-family:inherit;background:var(--surface);color:var(--text);width:100%}
+.f-row input,.f-row select{border:1px solid var(--border);border-radius:7px;padding:5px 9px;font-size:12.5px;font-family:inherit;background:var(--surface);color:var(--text);width:100%}
+/* 确认卡子任务行嵌套在 .f-row 内，覆盖泄漏的 width:100%（否则日期框吞行、文本框塌缩不可见） */
+.sub-list .sub-row input[type=text]{flex:1 1 160px;width:auto;border:0;border-radius:0;padding:2px 4px;font-size:13px;background:transparent}
+.sub-list .sub-row input[type=date]{flex:0 0 auto;width:128px}
+.sub-list .sub-row .btn{flex:0 0 auto}
 .sub-list .sub-row{margin-bottom:5px}
 .drop-zone{border:2px dashed var(--border);border-radius:10px;padding:18px;text-align:center;color:var(--dim);font-size:12.5px;margin-top:8px}
 .drop-zone.over{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
