@@ -421,7 +421,7 @@ async function openSettings() {
     $("s-padb-store").value = (c.sync.padb && c.sync.padb.storeDocId) || "";
     toggleSyncPanes();
   }
-  if ($("s-llm-authmode")) $("s-llm-authmode").value = (c.llm && c.llm.authMode) || "bearer";
+  if ($("s-llm-authmode")) $("s-llm-authmode").value = (c.llm && c.llm.authMode) || "auto";
   $("settings-msg").textContent = "";
   $("settings-overlay").classList.remove("hidden");
 }
