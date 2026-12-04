@@ -22,18 +22,24 @@ function daysLeft(d) {
 }
 function dueHtml(p) {
   const left = daysLeft(p.dueDate);
-  if (p.status === "已完成") return `已完成`;
-  if (!left) return "截止未定";
-  if (left < 0) return `<span class="due-over">逾期 ${-left} 天</span>`;
-  if (left <= 7) return `<span class="due-soon">剩 ${left} 天</span>`;
-  return `剩 ${left} 天`;
+  if (p.status === "已完成") return { text: "已完成", cls: "" };
+  if (!left) return { text: "截止未定", cls: "" };
+  if (left < 0) return { text: `逾期 ${-left} 天`, cls: "due-over" };
+  if (left <= 7) return { text: `剩 ${left} 天`, cls: "due-soon" };
+  return { text: `剩 ${left} 天`, cls: "" };
 }
 function prioCls(p) { return p.priority === "紧急" || p.priority === "高" ? "p-hi" : p.priority === "中" ? "p-mid" : "p-low"; }
 
-function markSaved(msg) {
-  $("save-state").textContent = msg || "已保存 ✓";
+/* 右上角可见提示（错误红色），用于在弹窗不可见时也不吞错 */
+function toast(msg, isErr) {
+  const el = $("save-state");
+  el.textContent = msg;
+  el.style.color = isErr ? "var(--danger)" : "";
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => ($("save-state").textContent = ""), 2500);
+  saveTimer = setTimeout(() => { el.textContent = ""; el.style.color = ""; }, 6000);
+}
+function markSaved(msg) {
+  toast(msg || "已保存 ✓", false);
 }
 async function api(path, method, body) {
   const res = await fetch(path, {
@@ -82,7 +88,7 @@ function renderDashboard() {
         </div>
         <div class="card-def">${esc(t.category || "—")} · ${esc(t.proposer ? "提出方 " + t.proposer : "提出方未定")}</div>
         <div class="progress-row"><div class="progress-track"><div class="progress-fill" style="width:${t.progress || 0}%"></div></div><span class="progress-num">${t.progress || 0}%</span></div>
-        <div class="card-foot"><span>${dueHtml(t)}</span><span>${esc(t.term)} · 子任务 ${(t.subtasks||[]).filter(s=>s.done).length}/${(t.subtasks||[]).length}</span></div>
+        <div class="card-foot"><span class="due ${dueHtml(t).cls}">${esc(dueHtml(t).text)}</span><span>${esc(t.term)} · 子任务 ${(t.subtasks||[]).filter(s=>s.done).length}/${(t.subtasks||[]).length}</span></div>
       </div>`).join("") +
     `</div>` +
     (tasks.length ? "" : `<div class="empty-hint">还没有任务：点右上角「📥 任务导入」，粘贴邮件正文或选择 .eml 导出文件开始 ✨</div>`);
@@ -257,6 +263,9 @@ async function doAnalyze(payload) {
     $("ingest-overlay").classList.add("hidden");
   } catch (e) {
     msg.textContent = e.message;
+    // 任务导入弹窗可能不可见（如收件箱入口），错误必须全局可见
+    toast("分析失败：" + e.message, true);
+    return false;
   } finally {
     $("ingest-analyze").disabled = false;
   }
@@ -401,20 +410,29 @@ async function openQueue() {
   $("queue-list").querySelectorAll("[data-take]").forEach((b) =>
     b.addEventListener("click", async () => {
       b.disabled = true;
-      const restore = () => { b.disabled = false; };
+      const orig = b.textContent;
+      b.textContent = "分析中…";
       try {
         const r = await api("/api/ingest/queue/take", "POST", { id: b.dataset.take });
-        $("queue-overlay").classList.add("hidden");
         const parsed = r.item.parsed;
-        await doAnalyze({ text: parsed.text || parsed.subject || "", meta: parsed });
-        // 分析失败未弹出确认卡时，回到队列界面并提示
-        if ($("confirm-overlay").classList.contains("hidden")) {
+        if (!String(parsed.text || "").trim() && !String(parsed.subject || "").trim()) {
+          toast("该邮件未解析出正文与主题，请改用「任务导入」手动粘贴内容", true);
+          await api("/api/ingest/queue/restore", "POST", { item: r.item });
+          b.disabled = false; b.textContent = orig;
+          return;
+        }
+        const ok = await doAnalyze({ text: parsed.text || parsed.subject || "", meta: parsed });
+        $("queue-overlay").classList.add("hidden");
+        if (!ok) {
+          // 分析失败：把条目放回队列，用户可直接重试
+          try { await api("/api/ingest/queue/restore", "POST", { item: r.item }); } catch {}
           await refreshQueue();
           await openQueue();
         }
       } catch (e) {
+        toast("分析失败：" + e.message, true);
         await refreshQueue(); await openQueue();
-      } finally { restore(); }
+      }
     })
   );
   $("queue-list").querySelectorAll("[data-ignore]").forEach((b) =>

@@ -610,6 +610,14 @@ const server = http.createServer(async (req, res) => {
     return sendJSON(res, 200, { item });
   }
 
+  /* 收件箱恢复：分析失败的条目放回队列以便重试 */
+  if (pathname === "/api/ingest/queue/restore" && req.method === "POST") {
+    const b = await readJSON(req);
+    if (!b.item || !b.item.id) return sendJSON(res, 400, { error: "缺少 item" });
+    fs.writeFileSync(path.join(QUEUE_DIR, b.item.id + ".json"), JSON.stringify(b.item, null, 2), "utf8");
+    return sendJSON(res, 200, { ok: true });
+  }
+
   /* 收件箱忽略：指纹级忽略，后续扫描不再捕获 */
   if (pathname === "/api/ingest/queue/ignore" && req.method === "POST") {
     const b = await readJSON(req);
