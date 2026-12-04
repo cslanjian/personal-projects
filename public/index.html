@@ -117,22 +117,29 @@
     <button class="close-x" id="settings-close">✕</button>
     <h3>⚙️ 设置</h3>
     <div class="field"><label>LLM（OpenAI 兼容）Base URL</label><input id="s-llm-url" placeholder="https://…/v1" /></div>
-    <div class="row2"><div class="field"><label>模型</label><input id="s-llm-model" placeholder="gpt-4o-mini / 内网模型名" /></div>
-    <div class="field"><label>认证方式</label>
-      <select id="s-llm-authmode">
-        <option value="auto">自动（推荐：先标准 Bearer，遇 401/403 自动换原样 Token）</option>
-        <option value="bearer">标准 Bearer（ Authorization: Bearer xxx）</option>
-        <option value="raw">原样 Token（公司网关：Authorization: xxx，不加 Bearer）</option>
-      </select></div></div>
-    <div class="field"><label>API Key</label><input id="s-llm-key" placeholder="已设置则留空保持不变" /></div></div>
-    <div class="field"><label>我的身份（用于会议纪要分析「哪些待办与我相关」）</label>
-      <div class="row2"><div><input id="s-me-name" placeholder="我的姓名" /></div><div><input id="s-me-alias" placeholder="可能的称呼，逗号分隔，如：兰剑/老米/LJ" /></div></div>
-      <input id="s-me-superior" placeholder="我的上级姓名（上级被指派的待办也会提取给我）" style="margin-top:8px" /></div>
+    <div class="row2">
+      <div class="field"><label>模型</label><input id="s-llm-model" placeholder="gpt-4o-mini / 内网模型名" /></div>
+      <div class="field"><label>认证方式</label>
+        <select id="s-llm-authmode">
+          <option value="auto">自动（推荐：先标准 Bearer，遇 401/403 自动换原样 Token）</option>
+          <option value="bearer">标准 Bearer（Authorization: Bearer xxx）</option>
+          <option value="raw">原样 Token（公司网关：Authorization: xxx，不加 Bearer）</option>
+        </select></div>
+    </div>
+    <div class="field"><label>API Key</label><input id="s-llm-key" placeholder="已设置则留空保持不变" /></div>
     <div class="field"><label>连通性测试</label>
       <div style="display:flex;gap:10px;align-items:center">
         <button class="btn" id="s-llm-test" type="button">🔌 测试连接</button>
         <span id="s-llm-test-result" class="muted"></span>
-      </div></div>
+      </div>
+    </div>
+    <div class="field"><label>我的身份（用于会议纪要分析「哪些待办与我相关」）</label>
+      <div class="row2">
+        <div><input id="s-me-name" placeholder="我的姓名" /></div>
+        <div><input id="s-me-alias" placeholder="可能的称呼，逗号分隔，如：兰剑/老米/LJ" /></div>
+      </div>
+      <input id="s-me-superior" placeholder="我的上级姓名（上级被指派的待办也会提取给我）" style="margin-top:8px" />
+    </div>
     <div class="field"><label>邮件监听目录（最多 4 个，每行一个；客户端导出 .eml 到这些目录即自动捕获）</label>
       <textarea id="s-watch-dirs" style="min-height:64px"></textarea></div>
     <div class="field"><label>同步传输方式</label>
@@ -141,13 +148,17 @@
         <option value="folders">本地目录模拟（sync-out / sync-in，测试降级）</option>
       </select></div>
     <div id="padb-pane">
-      <div class="row2"><div class="field"><label>padb-tools 可执行文件路径</label><input id="s-padb-tool" placeholder="/usr/local/bin/padb-tools" /></div>
-      <div class="field"><label>知识库/项目 ID（--project）</label><input id="s-padb-project" placeholder="83840742" /></div></div>
-      <div class="row2"><div class="field"><label>指令包文档 ID（留空则首次自动创建）</label><input id="s-padb-ops" placeholder="任务管理-ops" /></div>
-      <div class="row2"><div class="field"><label>主库文档 ID（云端创建后填入）</label><input id="s-padb-store" placeholder="任务管理-task-store" /></div>
-    <div class="field"><label>归档文档 ID（云端完成后自动移入）</label><input id="s-padb-archive" placeholder="任务管理-archive" /></div></div></div>
+      <div class="row2">
+        <div class="field"><label>padb-tools 可执行文件路径</label><input id="s-padb-tool" placeholder="/usr/local/bin/padb-tools" /></div>
+        <div class="field"><label>知识库/项目 ID（--project）</label><input id="s-padb-project" placeholder="83840742" /></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>指令包文档 ID（留空则首次自动创建）</label><input id="s-padb-ops" placeholder="任务管理-ops" /></div>
+        <div class="field"><label>主库文档 ID（云端创建后填入）</label><input id="s-padb-store" placeholder="任务管理-task-store" /></div>
+      </div>
+      <div class="field"><label>归档文档 ID（云端完成后自动移入）</label><input id="s-padb-archive" placeholder="任务管理-archive" /></div>
     </div>
-    <div id="folders-pane">
+    <div id="folders-pane" class="hidden">
       <div class="field"><label>sync-out（本地指令包输出目录，测试模拟用）</label><input id="s-out" placeholder="/tmp/sim-drive/sync-out" /></div>
       <div class="field"><label>sync-in（云端主库下载目录，测试模拟用）</label><input id="s-in" placeholder="/tmp/sim-drive/sync-in" /></div>
     </div>
