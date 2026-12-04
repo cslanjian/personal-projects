@@ -421,6 +421,7 @@ async function openSettings() {
     $("s-padb-store").value = (c.sync.padb && c.sync.padb.storeDocId) || "";
     toggleSyncPanes();
   }
+  if ($("s-llm-authmode")) $("s-llm-authmode").value = (c.llm && c.llm.authMode) || "bearer";
   $("settings-msg").textContent = "";
   $("settings-overlay").classList.remove("hidden");
 }
@@ -511,7 +512,7 @@ async function initApp() {
     el.textContent = "测试中…（≤30 秒）";
     try {
       const r = await api("/api/llm/test", "POST", {
-        llm: { baseUrl: $("s-llm-url").value, model: $("s-llm-model").value, apiKey: $("s-llm-key").value },
+        llm: { baseUrl: $("s-llm-url").value, model: $("s-llm-model").value, apiKey: $("s-llm-key").value, authMode: $("s-llm-authmode") ? $("s-llm-authmode").value : "bearer" },
       });
       el.textContent = r.ok
         ? `✓ 连接正常 · 模型 ${r.model} · 延迟 ${r.latencyMs}ms`

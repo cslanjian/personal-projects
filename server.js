@@ -35,7 +35,7 @@ const MIME = {
 
 /* ---------- 配置 ---------- */
 let CONFIG = {
-  llm: { baseUrl: "", apiKey: "", model: "" },
+  llm: { baseUrl: "", apiKey: "", model: "", authMode: "bearer" },
   me: { name: "", aliases: "", superior: "" },
   watchDirs: [],
   sync: {
@@ -50,6 +50,7 @@ function ensureConfig() {
     if (fs.existsSync(CONFIG_FILE)) {
       const c = JSON.parse(fs.readFileSync(CONFIG_FILE, "utf8"));
       CONFIG = { ...CONFIG, ...c, llm: { ...CONFIG.llm, ...(c.llm || {}) }, me: { ...CONFIG.me, ...(c.me || {}) }, sync: { ...CONFIG.sync, ...(c.sync || {}), padb: { ...CONFIG.sync.padb, ...(c.sync && c.sync.padb || {}) } } };
+      if (!["bearer", "raw"].includes(CONFIG.llm.authMode)) CONFIG.llm.authMode = "bearer";
     } else {
       fs.writeFileSync(CONFIG_FILE, JSON.stringify(CONFIG, null, 2), "utf8");
     }
@@ -397,7 +398,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname === "/api/config") {
     if (req.method === "GET") {
       return sendJSON(res, 200, {
-        llm: { baseUrl: CONFIG.llm.baseUrl, apiKey: CONFIG.llm.apiKey ? "已设置" : "", model: CONFIG.llm.model },
+        llm: { baseUrl: CONFIG.llm.baseUrl, apiKey: CONFIG.llm.apiKey ? "已设置" : "", model: CONFIG.llm.model, authMode: CONFIG.llm.authMode },
         me: CONFIG.me,
         watchDirs: CONFIG.watchDirs,
         sync: CONFIG.sync,
@@ -409,6 +410,7 @@ const server = http.createServer(async (req, res) => {
         CONFIG.llm.baseUrl = String(b.llm.baseUrl || "").trim();
         CONFIG.llm.model = String(b.llm.model || "").trim();
         if (b.llm.apiKey && b.llm.apiKey !== "已设置") CONFIG.llm.apiKey = String(b.llm.apiKey).trim();
+        if (b.llm.authMode && ["bearer", "raw"].includes(b.llm.authMode)) CONFIG.llm.authMode = b.llm.authMode;
       }
       if (b.me) CONFIG.me = {
         name: String(b.me.name || "").trim().slice(0, 20),

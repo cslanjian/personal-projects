@@ -118,6 +118,11 @@
     <h3>⚙️ 设置</h3>
     <div class="field"><label>LLM（OpenAI 兼容）Base URL</label><input id="s-llm-url" placeholder="https://…/v1" /></div>
     <div class="row2"><div class="field"><label>模型</label><input id="s-llm-model" placeholder="gpt-4o-mini / 内网模型名" /></div>
+    <div class="field"><label>认证方式</label>
+      <select id="s-llm-authmode">
+        <option value="bearer">标准 Bearer（ Authorization: Bearer xxx）</option>
+        <option value="raw">原样 Token（公司网关：Authorization: xxx，不加 Bearer）</option>
+      </select></div></div>
     <div class="field"><label>API Key</label><input id="s-llm-key" placeholder="已设置则留空保持不变" /></div></div>
     <div class="field"><label>我的身份（用于会议纪要分析「哪些待办与我相关」）</label>
       <div class="row2"><div><input id="s-me-name" placeholder="我的姓名" /></div><div><input id="s-me-alias" placeholder="可能的称呼，逗号分隔，如：兰剑/老米/LJ" /></div></div>
