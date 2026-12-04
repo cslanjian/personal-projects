@@ -201,7 +201,7 @@ function renderDrawer() {
       ${fus.map((f, i) => `
         <div class="tl-item ${i === fus.length - 1 && f.source && f.source.kind === "email" && f.summary && f.summary.includes("任务创建") ? "origin" : ""}">
           <div class="tl-head"><b>${esc((f.ts || "").slice(5, 16).replace("T", " "))}</b>
-            ${f.source && f.source.kind === "email" ? `· 邮件 · ${esc(f.source.from || f.source.subject || "")}` : "· 手动"}
+            ${f.source && f.source.kind === "email" ? `· 邮件 · ${esc(f.source.from || f.source.subject || "")}` : f.source && f.source.kind === "agent" ? "· 云端Agent" + (f.source.subject ? " · " + esc(f.source.subject) : "") : "· 手动"}
           </div>
           <div class="tl-body">${esc(f.summary || "")}</div>
           ${f.progressFrom != null && f.progressTo != null && f.progressFrom !== f.progressTo ? `<span class="tl-delta">${f.progressFrom}% → ${f.progressTo}%</span>` : ""}
