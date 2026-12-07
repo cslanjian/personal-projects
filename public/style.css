@@ -134,3 +134,5 @@ textarea{resize:vertical}
 .btn{display:inline-flex;align-items:center;gap:6px}
 .btn svg{width:14px;height:14px;flex:none}
 .brand{gap:8px}
+.modal h3 .ti{width:17px;height:17px;vertical-align:-3px;margin-right:7px;flex:none}
+.modal h3{display:flex;align-items:center}

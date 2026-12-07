@@ -29,7 +29,7 @@
 <!-- 登录 -->
 <div id="login-overlay" class="modal-overlay hidden">
   <div class="modal">
-    <h3>登录 · 工作任务看板</h3>
+    <h3><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="#4f6ef7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>登录 · 工作任务看板</h3>
     <div class="field"><label>用户名</label><input type="text" id="login-user" autocomplete="username" /></div>
     <div class="field"><label>密码</label><input type="password" id="login-pass" autocomplete="current-password" /></div>
     <div class="auth-msg" id="login-msg"></div>
@@ -41,7 +41,7 @@
 <div id="ingest-overlay" class="modal-overlay hidden">
   <div class="modal wide">
     <button class="close-x" id="ingest-close">✕</button>
-    <h3>任务导入</h3>
+    <h3><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="#4f6ef7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v10"/><path d="M8 9l4 4 4-4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/><path d="M4 15h4l2 3h4l2-3h4"/></svg>任务导入</h3>
     <div class="field"><label>来源方式</label>
       <select id="ingest-mode">
         <option value="paste">粘贴邮件正文/文本</option>
@@ -65,7 +65,7 @@
 <div id="confirm-overlay" class="modal-overlay hidden">
   <div class="modal wide">
     <button class="close-x" id="confirm-close">✕</button>
-    <h3>解析结果 · 确认入库</h3>
+    <h3><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="#2f9e63" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>解析结果 · 确认入库</h3>
     <div id="confirm-meta" class="muted" style="margin-bottom:10px"></div>
 
     <!-- 会议纪要多待办模式 -->
@@ -106,7 +106,7 @@
 <div id="queue-overlay" class="modal-overlay hidden">
   <div class="modal wide">
     <button class="close-x" id="queue-close">✕</button>
-    <h3>收件箱（监听目录捕获）</h3>
+    <h3><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="#d97a08" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M6 13l2-8h8l2 8"/><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>收件箱（监听目录捕获）</h3>
     <div id="queue-list"></div>
   </div>
 </div>
@@ -115,7 +115,7 @@
 <div id="settings-overlay" class="modal-overlay hidden">
   <div class="modal wide">
     <button class="close-x" id="settings-close">✕</button>
-    <h3>设置</h3>
+    <h3><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="#6a7381" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>设置</h3>
     <div class="field"><label>LLM（OpenAI 兼容）Base URL</label><input id="s-llm-url" placeholder="https://…/v1" /></div>
     <div class="row2">
       <div class="field"><label>模型</label><input id="s-llm-model" placeholder="gpt-4o-mini / 内网模型名" /></div>

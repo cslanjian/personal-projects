@@ -1,5 +1,5 @@
 /* 个人任务管理（公司版）前端 */
-const APP_VERSION = "v2026-12-04.3";
+const APP_VERSION = "v2026-12-04.4";
 window.APP_VERSION = APP_VERSION;
 console.log("[任务管理] 前端版本:", APP_VERSION);
 const $ = (id) => document.getElementById(id);
@@ -42,7 +42,12 @@ function toast(msg, isErr) {
 function uiConfirm(opts) {
   return new Promise((resolve) => {
     const ov = $("app-confirm");
-    $("app-confirm-title").textContent = (opts && opts.title) || "确认操作";
+    $("app-confirm-title").innerHTML =
+      (opts && opts.icon === "warning"
+        ? '<svg class="ti" viewBox="0 0 24 24" fill="none" stroke="#e5484d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>'
+        : opts && opts.icon === "sync"
+          ? '<svg class="ti" viewBox="0 0 24 24" fill="none" stroke="#4f6ef7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>'
+          : "") + esc((opts && opts.title) || "确认操作");
     const txt = $("app-confirm-text");
     if (opts && opts.html) txt.innerHTML = opts.html;
     else txt.textContent = (opts && opts.text) || "";
@@ -263,6 +268,7 @@ function renderDrawer() {
   $("d-del").onclick = async () => {
     const okDel = await uiConfirm({
       title: "删除任务",
+      icon: "warning",
       text: `确定删除任务「${t.name}」？\n删除后本地与云端记录都会移除，不可恢复。`,
       okText: "删除",
       danger: true,
@@ -547,7 +553,8 @@ async function saveSettings() {
 /* ---------- 同步 ---------- */
 async function doSync() {
   const okSync = await uiConfirm({
-    title: "⇅ 同步",
+    title: "同步",
+    icon: "sync",
     text: "将执行：\n① 推送本地指令包到 sync-out\n② 从 sync-in 拉取云端主库（旧数据自动备份）",
     okText: "开始同步",
   });
