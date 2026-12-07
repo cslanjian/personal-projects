@@ -229,12 +229,12 @@ async function padbPush() {
   const pushed = s.pushedOps || [];
   const unpushed = pend.ops.filter((o) => !pushed.includes(o.id));
 
-  // 读取云端现有指令包（get-doc 输出含状态噪音行，用 extractJsonFromPadbOutput 提取）
+  // 读取云端现有指令包（get-doc --format content 原文 + -o 文件输出）
   let existingOps = [];
   if (t.opsDocId) {
-    const r = await runCmd(t.tool, ["wizard-doc", "get-doc", t.opsDocId]);
-    if (r.ok) {
-      const ex = extractJsonFromPadbOutput(r.stdout);
+    const g = await transport.padbGetDocRaw(t, t.opsDocId);
+    if (g.ok) {
+      const ex = extractJsonFromPadbOutput(g.text);
       if (ex && Array.isArray(ex.value.ops)) existingOps = ex.value.ops;
     }
   }
@@ -245,8 +245,8 @@ async function padbPush() {
 
   let opsDocId = t.opsDocId;
   if (!opsDocId) {
-    // 真实语法：create-doc <wikiProjectId> <title> <contentFile>
-    const r = await runCmd(t.tool, ["wizard-doc", "create-doc", t.project, "任务管理-ops", tmp]);
+    // 真实语法：create-doc [options] <wikiProjectId> <title> <contentFile>；md 格式页面保证围栏 JSON 原样
+    const r = await runCmd(t.tool, ["wizard-doc", "create-doc", "--format", "markdown", t.project, "任务管理-ops", tmp]);
     if (!r.ok) return { error: "create-doc 失败: " + (r.stderr || r.stdout).slice(0, 200) };
     opsDocId = parseDocId(r.stdout);
     if (!opsDocId) {
@@ -271,10 +271,11 @@ async function padbPull() {
   const t = CONFIG.sync.padb || {};
   if (!t.tool) return { error: "未配置 padb 工具路径" };
   if (!t.storeDocId) return { error: "未配置主库文档 ID（sync.padb.storeDocId）——首次需在云端创建主库文档后填入" };
-  const { runCmd, extractJsonFromPadbOutput } = require("./lib/transport");
-  const r = await runCmd(t.tool, ["wizard-doc", "get-doc", t.storeDocId]);
-  if (!r.ok) return { error: "get-doc 失败: " + (r.stderr || r.stdout).slice(0, 200) };
-  const ex = extractJsonFromPadbOutput(r.stdout);
+  const transport = require("./lib/transport");
+  const { extractJsonFromPadbOutput } = transport;
+  const g = await transport.padbGetDocRaw(t, t.storeDocId);
+  if (!g.ok) return { error: g.error };
+  const ex = extractJsonFromPadbOutput(g.text);
   let remote = ex && ex.value;
   if (!remote) {
     return { error: "云端主库内容无法解析为 JSON（可能被神兵 HTML 转换破坏，或尚未产出）" };
@@ -295,10 +296,11 @@ async function padbPull() {
 async function padbPullArchive() {
   const t = CONFIG.sync.padb || {};
   if (!t.tool || !t.archiveDocId) return { skipped: "未配置 archiveDocId" };
-  const { runCmd, extractJsonFromPadbOutput } = require("./lib/transport");
-  const r = await runCmd(t.tool, ["wizard-doc", "get-doc", t.archiveDocId]);
-  if (!r.ok) return { skipped: "get-doc 失败" };
-  const ex = extractJsonFromPadbOutput(r.stdout);
+  const transport = require("./lib/transport");
+  const { extractJsonFromPadbOutput } = transport;
+  const g = await transport.padbGetDocRaw(t, t.archiveDocId);
+  if (!g.ok) return { skipped: g.error };
+  const ex = extractJsonFromPadbOutput(g.text);
   const remote = ex && ex.value;
   if (!remote || !Array.isArray(remote.tasks)) return { skipped: "归档内容无法解析，跳过" };
   if (!remote || !Array.isArray(remote.tasks)) return { skipped: "归档结构非法，跳过" };
@@ -401,6 +403,15 @@ function serveStatic(req, res, urlPath) {
 
 /* ---------- 路由 ---------- */
 const server = http.createServer(async (req, res) => {
+  try {
+    await handleRequest(req, res);
+  } catch (e) {
+    console.error("[error] 路由异常:", e.message);
+    try { sendJSON(res, 500, { error: "服务器内部错误：" + e.message }); } catch {}
+  }
+});
+
+async function handleRequest(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   const pathname = decodeURIComponent(url.pathname);
 
@@ -650,7 +661,8 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET") return serveStatic(req, res, pathname);
   return sendJSON(res, 404, { error: "Not Found" });
-});
+}
+
 
 /* ---------- 启动 ---------- */
 auth.init(ROOT);
