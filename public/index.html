@@ -157,6 +157,12 @@
         <div class="field"><label>主库文档 ID（云端创建后填入）</label><input id="s-padb-store" placeholder="任务管理-task-store" /></div>
       </div>
       <div class="field"><label>归档文档 ID（云端完成后自动移入）</label><input id="s-padb-archive" placeholder="任务管理-archive" /></div>
+      <div class="field"><label>内容存储格式（防神兵HTML转换破坏JSON）</label>
+        <select id="s-padb-encoding">
+          <option value="fence">代码围栏（```json 包裹，推荐，网页可读）</option>
+          <option value="base64">base64（最稳，人不可读）</option>
+          <option value="plain">裸 JSON（验证用）</option>
+        </select></div>
     </div>
     <div id="folders-pane" class="hidden">
       <div class="field"><label>sync-out（本地指令包输出目录，测试模拟用）</label><input id="s-out" placeholder="/tmp/sim-drive/sync-out" /></div>

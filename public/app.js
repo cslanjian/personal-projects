@@ -502,6 +502,7 @@ async function openSettings() {
     $("s-padb-ops").value = (c.sync.padb && c.sync.padb.opsDocId) || "";
     $("s-padb-store").value = (c.sync.padb && c.sync.padb.storeDocId) || "";
   if ($("s-padb-archive")) $("s-padb-archive").value = (c.sync.padb && c.sync.padb.archiveDocId) || "";
+  if ($("s-padb-encoding")) $("s-padb-encoding").value = (c.sync.padb && c.sync.padb.encoding) || "fence";
     toggleSyncPanes();
   }
   if ($("s-llm-authmode")) $("s-llm-authmode").value = (c.llm && c.llm.authMode) || "auto";
@@ -523,6 +524,7 @@ async function saveSettings() {
         tool: $("s-padb-tool").value.trim(), project: $("s-padb-project").value.trim(),
         opsDocId: $("s-padb-ops").value.trim(), storeDocId: $("s-padb-store").value.trim(),
         archiveDocId: $("s-padb-archive").value.trim(),
+        encoding: $("s-padb-encoding") ? $("s-padb-encoding").value : "fence",
       };
     }
     await api("/api/config", "PUT", {

@@ -211,7 +211,7 @@ function syncStatus() {
     pendingOps: unpushed.length,
     outDir: CONFIG.sync.outDir,
     inDir: CONFIG.sync.inDir,
-    padb: { tool: padb.tool, project: padb.project, opsDocId: padb.opsDocId, storeDocId: padb.storeDocId, archiveDocId: padb.archiveDocId || "" },
+    padb: { tool: padb.tool, project: padb.project, opsDocId: padb.opsDocId, storeDocId: padb.storeDocId, archiveDocId: padb.archiveDocId || "", encoding: padb.encoding || "fence" },
   };
 }
 
@@ -220,7 +220,8 @@ async function padbPush() {
   const t = CONFIG.sync.padb || {};
   if (!t.tool) return { error: "未配置 padb 工具路径（sync.padb.tool）" };
   if (!t.project) return { error: "未配置知识库/项目 ID（sync.padb.project）" };
-  const { runCmd, parseDocId } = require("./lib/transport");
+  const transport = require("./lib/transport");
+  const { runCmd, parseDocId, extractJsonFromPadbOutput, wrapForSave } = transport;
   const tmp = path.join(DATA_DIR, "tmp-ops.json");
 
   const s = readState();
@@ -228,23 +229,24 @@ async function padbPush() {
   const pushed = s.pushedOps || [];
   const unpushed = pend.ops.filter((o) => !pushed.includes(o.id));
 
-  // 读取云端现有指令包，追加合并（保持累积、幂等由云端按 op.id 保证）
+  // 读取云端现有指令包（get-doc 输出含状态噪音行，用 extractJsonFromPadbOutput 提取）
   let existingOps = [];
   if (t.opsDocId) {
     const r = await runCmd(t.tool, ["wizard-doc", "get-doc", t.opsDocId]);
     if (r.ok) {
-      try {
-        const parsed = JSON.parse(require("./lib/transport").extractJsonText(r.stdout));
-        existingOps = Array.isArray(parsed.ops) ? parsed.ops : [];
-      } catch { /* 云端内容暂不可解析则按空处理，unpushed 仍会补上 */ }
+      const ex = extractJsonFromPadbOutput(r.stdout);
+      if (ex && Array.isArray(ex.value.ops)) existingOps = ex.value.ops;
     }
   }
   const merged = [...existingOps, ...unpushed];
-  fs.writeFileSync(tmp, JSON.stringify({ version: 1, from: "local", ops: merged }, null, 2), "utf8");
+  const jsonText = JSON.stringify({ version: 1, from: "local", ops: merged }, null, 2);
+  const encoding = t.encoding || "fence";
+  fs.writeFileSync(tmp, wrapForSave(jsonText, encoding), "utf8");
 
   let opsDocId = t.opsDocId;
   if (!opsDocId) {
-    const r = await runCmd(t.tool, ["wizard-doc", "create-doc", "任务管理-ops", tmp, "--project", t.project]);
+    // 真实语法：create-doc <wikiProjectId> <title> <contentFile>
+    const r = await runCmd(t.tool, ["wizard-doc", "create-doc", t.project, "任务管理-ops", tmp]);
     if (!r.ok) return { error: "create-doc 失败: " + (r.stderr || r.stdout).slice(0, 200) };
     opsDocId = parseDocId(r.stdout);
     if (!opsDocId) {
@@ -269,14 +271,13 @@ async function padbPull() {
   const t = CONFIG.sync.padb || {};
   if (!t.tool) return { error: "未配置 padb 工具路径" };
   if (!t.storeDocId) return { error: "未配置主库文档 ID（sync.padb.storeDocId）——首次需在云端创建主库文档后填入" };
-  const { runCmd, extractJsonText } = require("./lib/transport");
+  const { runCmd, extractJsonFromPadbOutput } = require("./lib/transport");
   const r = await runCmd(t.tool, ["wizard-doc", "get-doc", t.storeDocId]);
   if (!r.ok) return { error: "get-doc 失败: " + (r.stderr || r.stdout).slice(0, 200) };
-  let remote;
-  try {
-    remote = JSON.parse(extractJsonText(r.stdout));
-  } catch (e) {
-    return { error: "云端主库内容不是合法 JSON，拒绝采纳（可能云端尚未产出）" };
+  const ex = extractJsonFromPadbOutput(r.stdout);
+  let remote = ex && ex.value;
+  if (!remote) {
+    return { error: "云端主库内容无法解析为 JSON（可能被神兵 HTML 转换破坏，或尚未产出）" };
   }
   if (!store.valid(remote)) return { error: "云端主库结构非法（缺少 tasks 数组）" };
   const bak = store.backup(MIRROR, BACKUP_DIR);
@@ -294,11 +295,12 @@ async function padbPull() {
 async function padbPullArchive() {
   const t = CONFIG.sync.padb || {};
   if (!t.tool || !t.archiveDocId) return { skipped: "未配置 archiveDocId" };
-  const { runCmd, extractJsonText } = require("./lib/transport");
+  const { runCmd, extractJsonFromPadbOutput } = require("./lib/transport");
   const r = await runCmd(t.tool, ["wizard-doc", "get-doc", t.archiveDocId]);
   if (!r.ok) return { skipped: "get-doc 失败" };
-  let remote;
-  try { remote = JSON.parse(extractJsonText(r.stdout)); } catch { return { skipped: "归档内容非法，跳过" }; }
+  const ex = extractJsonFromPadbOutput(r.stdout);
+  const remote = ex && ex.value;
+  if (!remote || !Array.isArray(remote.tasks)) return { skipped: "归档内容无法解析，跳过" };
   if (!remote || !Array.isArray(remote.tasks)) return { skipped: "归档结构非法，跳过" };
   const bak = store.backup(ARCHIVE, BACKUP_DIR);
   fs.writeFileSync(ARCHIVE, JSON.stringify(remote, null, 2), "utf8");
@@ -469,7 +471,7 @@ const server = http.createServer(async (req, res) => {
         if (b.sync.outDir !== undefined) CONFIG.sync.outDir = String(b.sync.outDir).trim();
         if (b.sync.inDir !== undefined) CONFIG.sync.inDir = String(b.sync.inDir).trim();
         CONFIG.sync.padb = { ...CONFIG.sync.padb, ...(b.sync.padb || {}) };
-        for (const k of ["tool", "project", "opsDocId", "storeDocId", "archiveDocId"]) {
+        for (const k of ["tool", "project", "opsDocId", "storeDocId", "archiveDocId", "encoding"]) {
           if (CONFIG.sync.padb[k] !== undefined) CONFIG.sync.padb[k] = String(CONFIG.sync.padb[k] || "").trim();
         }
       }
