@@ -656,6 +656,28 @@ async function handleRequest(req, res) {
     return sendJSON(res, 200, { item });
   }
 
+  /* 分析/忽略完成后，把监听目录中的源 .eml 移入该目录下的「已处理」子目录 */
+  if (pathname === "/api/ingest/source/move" && req.method === "POST") {
+    const b = await readJSON(req);
+    const dir = String(b.dir || "");
+    const file = path.basename(String(b.file || "").replace(/[\\/]/g, "_")); // 仅取文件名，防路径穿越
+    const realDir = path.resolve(dir);
+    const allowed = (CONFIG.watchDirs || []).map((d) => path.resolve(d));
+    if (!allowed.includes(realDir)) return sendJSON(res, 400, { error: "目录不在监听列表中，拒绝移动" });
+    if (!file || !/\.(eml|txt)$/i.test(file)) return sendJSON(res, 400, { error: "文件名非法" });
+    const src = path.join(realDir, file);
+    if (!fs.existsSync(src)) return sendJSON(res, 200, { ok: true, already: true }); // 已移走视为成功
+    const destDir = path.join(realDir, "已处理");
+    fs.mkdirSync(destDir, { recursive: true });
+    let dest = path.join(destDir, file);
+    if (fs.existsSync(dest)) {
+      const ext = path.extname(file);
+      dest = path.join(destDir, path.basename(file, ext) + "-" + Date.now() + ext);
+    }
+    fs.renameSync(src, dest);
+    return sendJSON(res, 200, { ok: true, dest: path.join("已处理", path.basename(dest)) });
+  }
+
   /* 收件箱恢复：分析失败的条目放回队列以便重试 */
   if (pathname === "/api/ingest/queue/restore" && req.method === "POST") {
     const b = await readJSON(req);

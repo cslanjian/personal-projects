@@ -1,5 +1,5 @@
 /* 个人任务管理（公司版）前端 */
-const APP_VERSION = "v2026-12-04.5";
+const APP_VERSION = "v2026-12-07.1";
 window.APP_VERSION = APP_VERSION;
 console.log("[任务管理] 前端版本:", APP_VERSION);
 const $ = (id) => document.getElementById(id);
@@ -471,7 +471,10 @@ async function openQueue() {
           return;
         }
         const ok = await doAnalyze({ text: parsed.text || parsed.subject || "", meta: parsed });
-        if (!ok) {
+        if (ok) {
+          // 分析成功：源 .eml 自动归档到监听目录下的「已处理」子目录
+          try { await api("/api/ingest/source/move", "POST", { dir: r.item.dir, file: r.item.file }); } catch {}
+        } else {
           // 分析失败：条目放回队列，可直接重试（错误已在右上角红字提示）
           try { await api("/api/ingest/queue/restore", "POST", { item: r.item }); } catch {}
           await refreshQueue();
@@ -488,7 +491,9 @@ async function openQueue() {
     b.addEventListener("click", async () => {
       b.disabled = true;
       try {
+        const it = items.find((x) => x.id === b.dataset.ignore);
         await api("/api/ingest/queue/ignore", "POST", { id: b.dataset.ignore });
+        if (it) { try { await api("/api/ingest/source/move", "POST", { dir: it.dir, file: it.file }); } catch {} }
         await refreshQueue();
         if (Number($("queue-n").textContent) === 0) $("queue-overlay").classList.add("hidden");
         else await openQueue();
