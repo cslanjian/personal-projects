@@ -134,5 +134,9 @@ textarea{resize:vertical}
 .btn{display:inline-flex;align-items:center;gap:6px}
 .btn svg{width:14px;height:14px;flex:none}
 .brand{gap:8px}
+/* ===== AI 分析等待 ===== */
+.spinner{width:34px;height:34px;border:3px solid var(--accent-soft);border-top-color:var(--accent);border-radius:50%;animation:spin .9s linear infinite;margin:0 auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+#analyzing-overlay .modal{padding:34px 26px}
 .modal h3 .ti{width:17px;height:17px;vertical-align:-3px;margin-right:7px;flex:none}
 .modal h3{display:flex;align-items:center}

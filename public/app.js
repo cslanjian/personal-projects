@@ -1,5 +1,5 @@
 /* 个人任务管理（公司版）前端 */
-const APP_VERSION = "v2026-12-04.4";
+const APP_VERSION = "v2026-12-04.5";
 window.APP_VERSION = APP_VERSION;
 console.log("[任务管理] 前端版本:", APP_VERSION);
 const $ = (id) => document.getElementById(id);
@@ -296,14 +296,18 @@ function openIngest() {
 }
 async function doAnalyze(payload) {
   const msg = $("ingest-msg");
-  msg.textContent = "AI 分析中…";
+  msg.textContent = "AI 分析中…（最长约 60 秒）";
   $("ingest-analyze").disabled = true;
+  $("analyzing-overlay").classList.remove("hidden"); // 全局等待界面（收件箱/任务导入两个入口共用）
   try {
     const r = await api("/api/ingest", "POST", payload);
     lastIngestMeta = r.meta;
+    $("analyzing-overlay").classList.add("hidden");
     showConfirm(r);
     $("ingest-overlay").classList.add("hidden");
+    return true;
   } catch (e) {
+    $("analyzing-overlay").classList.add("hidden");
     msg.textContent = e.message;
     // 任务导入弹窗可能不可见（如收件箱入口），错误必须全局可见
     toast("分析失败：" + e.message, true);
