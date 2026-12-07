@@ -128,3 +128,9 @@ textarea{resize:vertical}
 .btn.danger-solid{background:var(--danger);border-color:var(--danger);color:#fff;font-weight:600}
 .btn.danger-solid:hover{filter:brightness(1.08)}
 #app-confirm-text{color:var(--text)}
+
+/* ===== 图标（内联SVG，替代emoji保证跨环境一致） ===== */
+.logo svg{display:block}
+.btn{display:inline-flex;align-items:center;gap:6px}
+.btn svg{width:14px;height:14px;flex:none}
+.brand{gap:8px}

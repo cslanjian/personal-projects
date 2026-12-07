@@ -445,6 +445,8 @@ async function openQueue() {
   $("queue-overlay").classList.remove("hidden");
   $("queue-list").querySelectorAll("[data-take]").forEach((b) =>
     b.addEventListener("click", async () => {
+      // 先隐藏队列窗口，让确认卡成为唯一焦点；失败再回队列
+      $("queue-overlay").classList.add("hidden");
       b.disabled = true;
       const orig = b.textContent;
       b.textContent = "分析中…";
@@ -454,20 +456,21 @@ async function openQueue() {
         if (!String(parsed.text || "").trim() && !String(parsed.subject || "").trim()) {
           toast("该邮件未解析出正文与主题，请改用「任务导入」手动粘贴内容", true);
           await api("/api/ingest/queue/restore", "POST", { item: r.item });
+          $("queue-overlay").classList.remove("hidden");
           b.disabled = false; b.textContent = orig;
           return;
         }
         const ok = await doAnalyze({ text: parsed.text || parsed.subject || "", meta: parsed });
-        $("queue-overlay").classList.add("hidden");
         if (!ok) {
-          // 分析失败：把条目放回队列，用户可直接重试
+          // 分析失败：条目放回队列，可直接重试（错误已在右上角红字提示）
           try { await api("/api/ingest/queue/restore", "POST", { item: r.item }); } catch {}
           await refreshQueue();
-          await openQueue();
+          $("queue-overlay").classList.remove("hidden");
         }
       } catch (e) {
         toast("分析失败：" + e.message, true);
-        await refreshQueue(); await openQueue();
+        await refreshQueue();
+        $("queue-overlay").classList.remove("hidden");
       }
     })
   );

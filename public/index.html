@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>工作任务看板 WorkBoard</title>
 <link rel="stylesheet" href="style.css" />
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📥</text></svg>" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#7b93fa'/><stop offset='1' stop-color='#3d5ef0'/></linearGradient></defs><rect width='64' height='64' rx='14' fill='url(#g)'/><rect x='17' y='13' width='30' height='38' rx='6' fill='#fff'/><path d='M23 22h18M23 28h18M23 34h12' stroke='#c7d2fe' stroke-width='3' stroke-linecap='round'/><circle cx='43' cy='44' r='9' fill='#2f9e63'/><path d='M39 44l3 3 5-6' stroke='#fff' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="logo">🗂️</span> 工作任务看板 <span class="en">WorkBoard</span></div>
+  <div class="brand"><span class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="22" height="22"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b93fa"/><stop offset="1" stop-color="#3d5ef0"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#lg)"/><rect x="17" y="13" width="30" height="38" rx="6" fill="#fff"/><path d="M23 22h18M23 28h18M23 34h12" stroke="#c7d2fe" stroke-width="3" stroke-linecap="round"/><circle cx="43" cy="44" r="9" fill="#2f9e63"/><path d="M39 44l3 3 5-6" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span> 工作任务看板 <span class="en">WorkBoard</span></div>
   <div class="top-right">
-    <button id="btn-sync" class="btn" title="推送指令包 / 拉取云端主库">⇅ 同步</button>
+    <button id="btn-sync" class="btn" title="推送指令包 / 拉取云端主库"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg> 同步</button>
     <span id="sync-chip" class="chip">同步未配置</span>
-    <button id="btn-queue" class="btn hidden" title="监听目录捕获的邮件">📬 收件箱 <span id="queue-n">0</span></button>
+    <button id="btn-queue" class="btn hidden" title="监听目录捕获的邮件"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M6 13l2-8h8l2 8"/><path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg> 收件箱 <span id="queue-n">0</span></button>
     <span id="save-state" class="save-state"></span>
-    <button id="btn-ingest" class="btn primary">📥 任务导入</button>
-    <button id="btn-settings" class="btn">⚙️</button>
+    <button id="btn-ingest" class="btn primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v10"/><path d="M8 9l4 4 4-4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/><path d="M4 15h4l2 3h4l2-3h4"/></svg> 任务导入</button>
+    <button id="btn-settings" class="btn" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     <div id="user-area" class="user-area"></div>
   </div>
 </header>
@@ -29,7 +29,7 @@
 <!-- 登录 -->
 <div id="login-overlay" class="modal-overlay hidden">
   <div class="modal">
-    <h3>🔐 登录 · 个人任务管理</h3>
+    <h3>登录 · 工作任务看板</h3>
     <div class="field"><label>用户名</label><input type="text" id="login-user" autocomplete="username" /></div>
     <div class="field"><label>密码</label><input type="password" id="login-pass" autocomplete="current-password" /></div>
     <div class="auth-msg" id="login-msg"></div>
@@ -41,7 +41,7 @@
 <div id="ingest-overlay" class="modal-overlay hidden">
   <div class="modal wide">
     <button class="close-x" id="ingest-close">✕</button>
-    <h3>✉️ 投递邮件</h3>
+    <h3>任务导入</h3>
     <div class="field"><label>来源方式</label>
       <select id="ingest-mode">
         <option value="paste">粘贴邮件正文/文本</option>
@@ -65,7 +65,7 @@
 <div id="confirm-overlay" class="modal-overlay hidden">
   <div class="modal wide">
     <button class="close-x" id="confirm-close">✕</button>
-    <h3>🤖 解析结果 · 确认入库</h3>
+    <h3>解析结果 · 确认入库</h3>
     <div id="confirm-meta" class="muted" style="margin-bottom:10px"></div>
 
     <!-- 会议纪要多待办模式 -->
@@ -106,7 +106,7 @@
 <div id="queue-overlay" class="modal-overlay hidden">
   <div class="modal wide">
     <button class="close-x" id="queue-close">✕</button>
-    <h3>📬 收件箱（监听目录捕获）</h3>
+    <h3>收件箱（监听目录捕获）</h3>
     <div id="queue-list"></div>
   </div>
 </div>
@@ -115,7 +115,7 @@
 <div id="settings-overlay" class="modal-overlay hidden">
   <div class="modal wide">
     <button class="close-x" id="settings-close">✕</button>
-    <h3>⚙️ 设置</h3>
+    <h3>设置</h3>
     <div class="field"><label>LLM（OpenAI 兼容）Base URL</label><input id="s-llm-url" placeholder="https://…/v1" /></div>
     <div class="row2">
       <div class="field"><label>模型</label><input id="s-llm-model" placeholder="gpt-4o-mini / 内网模型名" /></div>

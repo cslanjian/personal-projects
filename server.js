@@ -267,6 +267,52 @@ async function padbPush() {
 }
 
 /* padb 传输：pull = get-doc 主库 → 解析校验 → 备份 → 采纳 */
+/* 采纳云端主库/归档 + 重放本地未消费指令（防止 pull 用云端旧状态冲掉本地编辑） */
+function adoptRemote(remoteActive, remoteArchive) {
+  const bakA = store.backup(MIRROR, BACKUP_DIR);
+  const local = store.read(MIRROR) || store.emptyStore();
+  remoteActive.consumedOps = [...new Set([...(remoteActive.consumedOps || []), ...(local.consumedOps || [])])];
+  fs.writeFileSync(MIRROR, JSON.stringify(remoteActive, null, 2), "utf8");
+  let bakAr = null;
+  if (remoteArchive && Array.isArray(remoteArchive.tasks)) {
+    bakAr = store.backup(ARCHIVE, BACKUP_DIR);
+    fs.writeFileSync(ARCHIVE, JSON.stringify(remoteArchive, null, 2), "utf8");
+  }
+  // 重放：pending 中既未被云端消费、也未在上一轮 pull 时重放过的指令
+  const pend = readPending();
+  const s = readState();
+  const consumed = new Set(remoteActive.consumedOps || []);
+  const replayed = new Set(s.replayedOps || []);
+  let count = 0;
+  for (const op of pend.ops) {
+    if (consumed.has(op.id) || replayed.has(op.id)) continue;
+    try {
+      let target = store.read(MIRROR) || store.emptyStore();
+      let inArch = false;
+      if (op.type !== "create" && !target.tasks.some((t) => t.id === op.payload.taskId)) {
+        const arch = readArchived();
+        if (arch.tasks.some((t) => t.id === op.payload.taskId)) { target = arch; inArch = true; }
+      }
+      if (op.type === "create" && target.tasks.some((t) => t.id === op.payload.id)) continue; // 已存在不重建
+      store.applyOp(target, op);
+      store.save(inArch ? ARCHIVE : MIRROR, target);
+      count++;
+    } catch (e) {
+      console.warn("[sync] 重放跳过:", e.message);
+    }
+    replayed.add(op.id);
+  }
+  s.replayedOps = [...replayed];
+  s.lastPullAt = new Date().toISOString();
+  writeState(s);
+  if (count) console.log(`[sync] 已重放本地未消费指令 ${count} 条（pull 不冲掉本地编辑）`);
+  return {
+    activeTasks: remoteActive.tasks.length,
+    archiveTasks: remoteArchive && Array.isArray(remoteArchive.tasks) ? remoteArchive.tasks.length : readArchived().tasks.length,
+    backup: bakA, archiveBackup: bakAr, replayed: count,
+  };
+}
+
 async function padbPull() {
   const t = CONFIG.sync.padb || {};
   if (!t.tool) return { error: "未配置 padb 工具路径" };
@@ -281,34 +327,21 @@ async function padbPull() {
     return { error: "云端主库内容无法解析为 JSON（可能被神兵 HTML 转换破坏，或尚未产出）" };
   }
   if (!store.valid(remote)) return { error: "云端主库结构非法（缺少 tasks 数组）" };
-  const bak = store.backup(MIRROR, BACKUP_DIR);
-  const local = store.read(MIRROR) || store.emptyStore();
-  remote.consumedOps = [...new Set([...(remote.consumedOps || []), ...(local.consumedOps || [])])];
-  fs.writeFileSync(MIRROR, JSON.stringify(remote, null, 2), "utf8");
-  const s = readState();
-  s.lastPullAt = new Date().toISOString();
-  writeState(s);
-  console.log(`[sync][padb] 已采纳云端主库（备份 ${bak}）：${remote.tasks.length} 个任务`);
-  return { ok: true, tasks: remote.tasks.length, backup: bak };
+  // 归档库（可选）
+  let remoteArchive = null;
+  if (t.archiveDocId) {
+    const ga = await transport.padbGetDocRaw(t, t.archiveDocId);
+    if (ga.ok) {
+      const exa = extractJsonFromPadbOutput(ga.text);
+      if (exa && exa.value && Array.isArray(exa.value.tasks)) remoteArchive = exa.value;
+    }
+  }
+  const r = adoptRemote(remote, remoteArchive);
+  console.log(`[sync][padb] 已采纳云端主库：${r.activeTasks} 活跃 / ${r.archiveTasks} 归档`);
+  return { ok: true, tasks: r.activeTasks, archive: r.archiveTasks, backup: r.backup, archiveBackup: r.archiveBackup, replayed: r.replayed };
 }
 
 /* 归档库拉取：padb get-doc 或 folders 读 task-archive.json（可选，未配置/不存在则跳过） */
-async function padbPullArchive() {
-  const t = CONFIG.sync.padb || {};
-  if (!t.tool || !t.archiveDocId) return { skipped: "未配置 archiveDocId" };
-  const transport = require("./lib/transport");
-  const { extractJsonFromPadbOutput } = transport;
-  const g = await transport.padbGetDocRaw(t, t.archiveDocId);
-  if (!g.ok) return { skipped: g.error };
-  const ex = extractJsonFromPadbOutput(g.text);
-  const remote = ex && ex.value;
-  if (!remote || !Array.isArray(remote.tasks)) return { skipped: "归档内容无法解析，跳过" };
-  if (!remote || !Array.isArray(remote.tasks)) return { skipped: "归档结构非法，跳过" };
-  const bak = store.backup(ARCHIVE, BACKUP_DIR);
-  fs.writeFileSync(ARCHIVE, JSON.stringify(remote, null, 2), "utf8");
-  console.log(`[sync][padb] 已采纳归档库（${remote.tasks.length} 个已完成任务）`);
-  return { tasks: remote.tasks.length, backup: bak };
-}
 function foldersPullArchive() {
   const inDir = CONFIG.sync.inDir;
   if (!inDir) return { skipped: "未配置 inDir" };
@@ -353,16 +386,16 @@ function syncPull() {
     return { error: "云端主库 JSON 非法，拒绝采纳：" + e.message };
   }
   if (!store.valid(remote)) return { error: "云端主库结构非法（缺少 tasks 数组）" };
-  const bak = store.backup(MIRROR, BACKUP_DIR);
-  const local = store.read(MIRROR) || store.emptyStore();
-  // 保留本地已记录的 consumedOps 合并进云端库，避免覆盖游标
-  remote.consumedOps = [...new Set([...(remote.consumedOps || []), ...(local.consumedOps || [])])];
-  fs.writeFileSync(MIRROR, JSON.stringify(remote, null, 2), "utf8");
-  const s = readState();
-  s.lastPullAt = new Date().toISOString();
-  writeState(s);
-  console.log(`[sync] 已采纳云端主库（备份 ${bak}）：${remote.tasks.length} 个任务`);
-  return { ok: true, tasks: remote.tasks.length, backup: bak };
+  let remoteArchive = null;
+  const aFile = path.join(inDir, "task-archive.json");
+  if (fs.existsSync(aFile)) {
+    try {
+      const ra = JSON.parse(fs.readFileSync(aFile, "utf8"));
+      if (ra && Array.isArray(ra.tasks)) remoteArchive = ra;
+    } catch { /* 归档非法则跳过 */ }
+  }
+  const r = adoptRemote(remote, remoteArchive);
+  return { ok: true, tasks: r.activeTasks, archive: r.archiveTasks, backup: r.backup, archiveBackup: r.archiveBackup, replayed: r.replayed };
 }
 
 /* ---------- HTTP 工具 ---------- */
