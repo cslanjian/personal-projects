@@ -29,6 +29,30 @@ NOW = "2026-12-04T18:00:00.000Z"
 def norm(s):
     return "".join(ch for ch in str(s or "").lower() if ch.isalnum())
 
+def bigrams(name):
+    n = norm(name)
+    return {n[i:i+2] for i in range(len(n) - 1)} if len(n) >= 2 else {n}
+
+def match_task(em, store):
+    hay = norm(em.get("subject", "")) + " " + norm(em.get("body", ""))[:300]
+    frm = norm(em.get("from", ""))
+    best = None
+    for t in store["tasks"]:
+        keys1 = {norm(t["name"]), norm(t["name"])[:8]}
+        keys3 = {norm(x) for x in t.get("subjectPatterns", []) if len(norm(x)) >= 2}
+        keys4 = bigrams(t["name"])
+        hit = bool(keys1 & {hay}) or hay in norm(t["name"])
+        if not hit and (keys3 & set(h.split()) or any(k in hay for k in keys3 if len(k) >= 2)):
+            hit = True
+        if not hit and len(keys4 & {hay[i:i+2] for i in range(len(hay)-1)}) >= 2:
+            hit = True
+        if not hit and t.get("proposerEmail") and norm(t["proposerEmail"]) and norm(t["proposerEmail"]) in norm(em.get("from", "")):
+            hit = True
+        if hit:
+            best = t
+            break
+    return best
+
 def load(path, default):
     try:
         with open(path, encoding="utf-8") as f:
@@ -158,9 +182,7 @@ def main(drive):
             if fp in processed:
                 continue
             processed.add(fp)
-            hay = norm(em.get("subject", "")) + " " + norm(em.get("body", ""))
-            # 匹配活跃任务：主题/正文包含任务名（或前8字符归一化）
-            t = next((x for x in store["tasks"] if norm(x["name"]) in hay or (len(norm(x["name"])) >= 8 and norm(x["name"])[:8] in hay)), None)
+            t = match_task(em, store)
             if not t:
                 # 归档任务不再应用更新，但单独标注原因（与真实 skill 行为一致）
                 archived = next((x for x in archive["tasks"] if norm(x["name"]) in hay), None)

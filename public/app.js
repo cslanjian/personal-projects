@@ -1,5 +1,5 @@
 /* 个人任务管理（公司版）前端 */
-const APP_VERSION = "v2026-12-07.1";
+const APP_VERSION = "v2026-12-07.2";
 window.APP_VERSION = APP_VERSION;
 console.log("[任务管理] 前端版本:", APP_VERSION);
 const $ = (id) => document.getElementById(id);
@@ -175,6 +175,7 @@ function renderDrawer() {
       <span class="k">跟进执行人</span><input id="e-executor" value="${esc(t.executor)}" />
       <span class="k">提出方</span><div style="display:flex;gap:6px"><input id="e-proposer" value="${esc(t.proposer)}" style="flex:1" /><input id="e-proposeremail" value="${esc(t.proposerEmail)}" placeholder="邮箱" style="width:170px;flex:none;border:1px solid var(--border);border-radius:7px;padding:4px 9px;font-size:12.5px;font-family:inherit" /></div>
       <span class="k">优先级</span><select id="e-priority">${["紧急","高","中","低"].map((p) => `<option ${p === t.priority ? "selected" : ""}>${p}</option>`).join("")}</select>
+      <span class="k">主题关键词</span><input id="e-patterns" value="${esc((t.subjectPatterns || []).join("，"))}" placeholder="逗号分隔，用于邮件匹配，如：超节点，智算，灾备演练" />
       <span class="k">类型</span><select id="e-term">${["短期","长期"].map((p) => `<option ${p === t.term ? "selected" : ""}>${p}</option>`).join("")}</select>
       <span class="k">状态</span><select id="e-status">${["进行中","已完成","搁置"].map((p) => `<option ${p === t.status ? "selected" : ""}>${p}</option>`).join("")}</select>
       <span class="k">进度%</span><input type="number" id="e-progress" min="0" max="100" value="${t.progress || 0}" />
@@ -221,6 +222,10 @@ function renderDrawer() {
     });
   bind("e-detail", "detail"); bind("e-category", "category"); bind("e-start", "startDate");  bind("e-due", "dueDate"); bind("e-executor", "executor");
   bind("e-proposer", "proposer"); bind("e-proposeremail", "proposerEmail"); bind("e-priority", "priority");
+  $("e-patterns").addEventListener("change", async (e) => {
+    const patterns = e.target.value.split(/[,，、\s]+/).map((x) => x.trim()).filter(Boolean);
+    try { await api("/api/ops", "POST", { type: "patch", payload: { taskId: t.id, subjectPatterns: patterns } }); markSaved(); await refresh(); } catch (err) { markSaved(err.message); }
+  });
   bind("e-term", "term"); bind("e-status", "status");
   $("e-progress").addEventListener("change", async (e) => {
     try { await api("/api/ops", "POST", { type: "followup", payload: { taskId: t.id, summary: "手动调整进度", progressTo: Number(e.target.value) || 0 } }); markSaved(); await refresh(); } catch (err) { markSaved(err.message); }

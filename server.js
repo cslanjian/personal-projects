@@ -597,6 +597,7 @@ async function handleRequest(req, res) {
         const payload = {
           id: tid,
           name, category: String(common.category || "会议纪要"), detail: String(t.detail || ""),
+          subjectPatterns: Array.isArray(t.subjectPatterns) ? t.subjectPatterns : [],
           startDate: sd, dueDate: dd, executor: String(t.executor || "").trim() || (CONFIG.me.name || "我"),
           proposer: String(common.proposer || "").trim() || (meta.from || "").replace(/<.*>/, "").trim(),
           proposerEmail: meta.fromEmail || "", priority: t.priority || "中", term,
@@ -628,6 +629,7 @@ async function handleRequest(req, res) {
         payload = {
           id: f.id,
           name: f.name, category: f.category, detail: f.detail,
+          subjectPatterns: f.subjectPatterns || [],
           startDate: f.startDate || new Date().toISOString().slice(0, 10),
           dueDate: f.dueDate,
           executor: String(f.executor || "").trim() || (CONFIG.me.name || "我"), proposer: f.proposer, proposerEmail: f.proposerEmail,
