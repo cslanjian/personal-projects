@@ -168,18 +168,18 @@ function renderDrawer() {
       <div class="prog-wrap"><div class="progress-track"><div class="progress-fill" style="width:${t.progress || 0}%"></div></div><div class="prog-num">${t.progress || 0}%</div></div>
     </div>
     <div class="kv">
-      <span class="k">任务详情</span><textarea id="e-detail" rows="3" style="min-height:52px">${esc(t.detail)}</textarea>
-      <span class="k">创建于</span><span class="muted">${esc((t.createdAt || "").slice(5, 16).replace("T", " "))}</span>
-      <span class="k">类别</span><input id="e-category" value="${esc(t.category)}" />
-      <span class="k">开始时间</span><input type="date" id="e-start" value="${fmt(t.startDate)}" />
-      <span class="k">截止完成</span><input type="date" id="e-due" value="${fmt(t.dueDate)}" />
-      <span class="k">跟进执行人</span><input id="e-executor" value="${esc(t.executor)}" />
-      <span class="k">提出方</span><div style="display:flex;gap:6px"><input id="e-proposer" value="${esc(t.proposer)}" style="flex:1" /><input id="e-proposeremail" value="${esc(t.proposerEmail)}" placeholder="邮箱" style="width:170px;flex:none;border:1px solid var(--border);border-radius:7px;padding:4px 9px;font-size:12.5px;font-family:inherit" /></div>
-      <span class="k">优先级</span><select id="e-priority">${["紧急","高","中","低"].map((p) => `<option ${p === t.priority ? "selected" : ""}>${p}</option>`).join("")}</select>
-      <span class="k">主题关键词</span><input id="e-patterns" value="${esc((t.subjectPatterns || []).join("，"))}" placeholder="逗号分隔，用于邮件匹配，如：超节点，智算，灾备演练" />
-      <span class="k">类型</span><select id="e-term">${["短期","长期"].map((p) => `<option ${p === t.term ? "selected" : ""}>${p}</option>`).join("")}</select>
-      <span class="k">状态</span><select id="e-status">${["进行中","已完成","搁置"].map((p) => `<option ${p === t.status ? "selected" : ""}>${p}</option>`).join("")}</select>
-      <span class="k">进度%</span><input type="number" id="e-progress" min="0" max="100" value="${t.progress || 0}" />
+      <div class="kv-row"><span class="k">任务详情</span><textarea id="e-detail" rows="3" style="min-height:52px">${esc(t.detail)}</textarea></div>
+      <div class="kv-row"><span class="k">创建于</span><span class="muted">${esc((t.createdAt || "").slice(5, 16).replace("T", " "))}</span></div>
+      <div class="kv-row"><span class="k">类别</span><input id="e-category" value="${esc(t.category)}" /></div>
+      <div class="kv-row"><span class="k">开始时间</span><input type="date" id="e-start" value="${fmt(t.startDate)}" /></div>
+      <div class="kv-row"><span class="k">截止完成</span><input type="date" id="e-due" value="${fmt(t.dueDate)}" /></div>
+      <div class="kv-row"><span class="k">跟进执行人</span><input id="e-executor" value="${esc(t.executor)}" /></div>
+      <div class="kv-row"><span class="k">提出方</span><div style="display:flex;gap:6px;flex:1"><input id="e-proposer" value="${esc(t.proposer)}" style="flex:1" /><input id="e-proposeremail" value="${esc(t.proposerEmail)}" placeholder="邮箱" style="width:170px;flex:none;border:1px solid var(--border);border-radius:7px;padding:4px 9px;font-size:12.5px;font-family:inherit" /></div></div>
+      <div class="kv-row"><span class="k">优先级</span><select id="e-priority">${["紧急","高","中","低"].map((p) => `<option ${p === t.priority ? "selected" : ""}>${p}</option>`).join("")}</select></div>
+      <div class="kv-row"><span class="k">主题关键词</span><input id="e-patterns" value="${esc((t.subjectPatterns || []).join("，"))}" placeholder="逗号分隔，用于邮件匹配，如：超节点，智算，灾备演练" /></div>
+      <div class="kv-row"><span class="k">类型</span><select id="e-term">${["短期","长期"].map((p) => `<option ${p === t.term ? "selected" : ""}>${p}</option>`).join("")}</select></div>
+      <div class="kv-row"><span class="k">状态</span><select id="e-status">${["进行中","已完成","搁置"].map((p) => `<option ${p === t.status ? "selected" : ""}>${p}</option>`).join("")}</select></div>
+      <div class="kv-row"><span class="k">进度%</span><input type="number" id="e-progress" min="0" max="100" value="${t.progress || 0}" /></div>
     </div>
 
     <div class="section-title">子任务 <button class="btn small" id="sub-add">＋ 添加</button></div>
