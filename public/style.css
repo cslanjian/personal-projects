@@ -140,3 +140,6 @@ textarea{resize:vertical}
 #analyzing-overlay .modal{padding:34px 26px}
 .modal h3 .ti{width:17px;height:17px;vertical-align:-3px;margin-right:7px;flex:none}
 .modal h3{display:flex;align-items:center}
+.card-pats{display:flex;gap:5px;flex-wrap:wrap}
+.pat{font-size:10.5px;padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.pat.more{background:var(--bg);color:var(--dim);border:1px solid var(--border)}

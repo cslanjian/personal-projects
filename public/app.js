@@ -1,5 +1,5 @@
 /* 个人任务管理（公司版）前端 */
-const APP_VERSION = "v2026-12-07.2";
+const APP_VERSION = "v2026-12-07.3";
 window.APP_VERSION = APP_VERSION;
 console.log("[任务管理] 前端版本:", APP_VERSION);
 const $ = (id) => document.getElementById(id);
@@ -122,6 +122,7 @@ function renderDashboard() {
           <span class="prio ${prioCls(t)}">${esc(t.priority)}</span>
         </div>
         <div class="card-def">${esc(t.category || "—")} · ${esc(t.proposer ? "提出方 " + t.proposer : "提出方未定")}</div>
+        ${(t.subjectPatterns || []).length ? `<div class="card-pats" title="主题关键词（用于邮件匹配）：${esc((t.subjectPatterns || []).join("，"))}">${(t.subjectPatterns || []).slice(0, 3).map((p) => `<span class="pat">${esc(p)}</span>`).join("")}${(t.subjectPatterns || []).length > 3 ? `<span class="pat more">+${(t.subjectPatterns || []).length - 3}</span>` : ""}</div>` : ""}
         <div class="progress-row"><div class="progress-track"><div class="progress-fill" style="width:${t.progress || 0}%"></div></div><span class="progress-num">${t.progress || 0}%</span></div>
         <div class="card-foot"><span class="due ${dueHtml(t).cls}">${esc(dueHtml(t).text)}</span><span>${esc(t.term)} · 子任务 ${(t.subtasks||[]).filter(s=>s.done).length}/${(t.subtasks||[]).length}</span></div>
       </div>`).join("") +
