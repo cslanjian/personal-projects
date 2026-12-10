@@ -177,6 +177,11 @@
       <div class="field"><label>sync-out（本地指令包输出目录，测试模拟用）</label><input id="s-out" placeholder="/tmp/sim-drive/sync-out" /></div>
       <div class="field"><label>sync-in（云端主库下载目录，测试模拟用）</label><input id="s-in" placeholder="/tmp/sim-drive/sync-in" /></div>
     </div>
+    <div class="field"><label>自动同步（本地每 30 分钟自动 push/pull，与云端 Agent 节奏解耦）</label>
+      <select id="s-autosync">
+        <option value="on">开启（推荐）</option>
+        <option value="off">关闭（手动点「同步」）</option>
+      </select></div>
     <div class="auth-msg" id="settings-msg"></div>
     <button class="btn primary" id="settings-save" style="width:100%">保存设置</button>
   </div>

@@ -530,6 +530,7 @@ async function openSettings() {
     toggleSyncPanes();
   }
   if ($("s-llm-authmode")) $("s-llm-authmode").value = (c.llm && c.llm.authMode) || "auto";
+  if ($("s-autosync")) $("s-autosync").value = localStorage.getItem("wb-autosync") || "on";
   $("settings-msg").textContent = "";
   $("settings-overlay").classList.remove("hidden");
 }
@@ -691,6 +692,17 @@ async function initApp() {
 
   await refresh();
   setInterval(() => refreshQueue().catch(() => {}), 60000);
+  // 自动同步：每 30 分钟 push+pull 一次；抽屉打开或有弹窗时跳过（不打断输入）
+  setInterval(async () => {
+    if ((localStorage.getItem("wb-autosync") || "on") === "off") return;
+    if (openId !== null) return;
+    if ([...document.querySelectorAll(".modal-overlay:not(.hidden)")].length) return;
+    try {
+      await api("/api/sync/push", "POST");
+      await api("/api/sync/pull", "POST");
+      await refresh();
+    } catch (e) { console.warn("[autosync]", e.message); }
+  }, 30 * 60 * 1000);
 }
 
 (async () => {
