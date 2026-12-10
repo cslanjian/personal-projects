@@ -296,11 +296,11 @@ function adoptRemote(remoteActive, remoteArchive) {
       if (op.type === "create" && target.tasks.some((t) => t.id === op.payload.id)) continue; // 已存在不重建
       store.applyOp(target, op);
       store.save(inArch ? ARCHIVE : MIRROR, target);
+      replayed.add(op.id); // 仅成功才标记；失败的下次 pull 自动重试
       count++;
     } catch (e) {
-      console.warn("[sync] 重放跳过:", e.message);
+      console.warn("[sync] 重放失败（下次 pull 重试）:", e.message);
     }
-    replayed.add(op.id);
   }
   s.replayedOps = [...replayed];
   s.lastPullAt = new Date().toISOString();
