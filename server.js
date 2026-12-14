@@ -233,9 +233,11 @@ async function padbPush() {
   let existingOps = [];
   if (t.opsDocId) {
     const g = await transport.padbGetDocRaw(t, t.opsDocId);
-    if (g.ok) {
+    if (!g.ok) console.warn("[sync][padb] 读取现有 ops 文档失败（按空处理）:", g.error);
+    else {
       const ex = extractJsonFromPadbOutput(g.text);
       if (ex && Array.isArray(ex.value.ops)) existingOps = ex.value.ops;
+      else console.warn("[sync][padb] 现有 ops 文档无法解析为 JSON（按空处理）");
     }
   }
   const merged = [...existingOps, ...unpushed];
@@ -243,18 +245,23 @@ async function padbPush() {
   const encoding = t.encoding || "fence";
   fs.writeFileSync(tmp, wrapForSave(jsonText, encoding), "utf8");
 
+  const padbFail = (step, r) => {
+    const detail = ((r.stderr || "") + "\n" + (r.stdout || "")).trim().slice(0, 400) || "无输出（可能超时）";
+    console.error(`[sync][padb] ${step} 失败:\n${detail}`);
+    return { error: `${step} 失败: ${detail}` };
+  };
   let opsDocId = t.opsDocId;
   if (!opsDocId) {
     // 真实语法：create-doc [options] <wikiProjectId> <title> <contentFile>；md 格式页面保证围栏 JSON 原样
     const r = await runCmd(t.tool, ["wizard-doc", "create-doc", "--format", "markdown", t.project, "任务管理-ops", tmp]);
-    if (!r.ok) return { error: "create-doc 失败: " + (r.stderr || r.stdout).slice(0, 200) };
+    if (!r.ok) return padbFail("create-doc", r);
     opsDocId = parseDocId(r.stdout);
     if (!opsDocId) {
       return { error: "已创建文档「任务管理-ops」，但无法从输出解析文档 ID——请在 ⚙️ 设置中手工填入 sync.padb.opsDocId", created: true };
     }
   } else {
     const r = await runCmd(t.tool, ["wizard-doc", "save-doc", opsDocId, tmp]);
-    if (!r.ok) return { error: "save-doc 失败: " + (r.stderr || r.stdout).slice(0, 200) };
+    if (!r.ok) return padbFail("save-doc", r);
   }
   t.opsDocId = String(opsDocId);
   saveConfig();
@@ -320,7 +327,7 @@ async function padbPull() {
   const transport = require("./lib/transport");
   const { extractJsonFromPadbOutput } = transport;
   const g = await transport.padbGetDocRaw(t, t.storeDocId);
-  if (!g.ok) return { error: g.error };
+  if (!g.ok) { console.error("[sync][padb] get-doc 主库失败:", g.error); return { error: g.error }; }
   const ex = extractJsonFromPadbOutput(g.text);
   let remote = ex && ex.value;
   if (!remote) {
