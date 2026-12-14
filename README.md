@@ -32,6 +32,30 @@ HOST=127.0.0.1 node server.js   # 仅本机访问（网络层绑定 + 应用层�
 
 首次启动：登录配置同 home 版（`REQUIRE_LOGIN=1` 首启锁定，初始账号 `lanjian`，初始密码打印在日志/`data/auth.json`）。
 
+## udocker 容器化部署（公司电脑 · 全容器方案，已验证）
+
+镜像无状态：任务数据/配置在 `data` 卷，padb-tools 以挂载方式注入容器内。
+
+```bash
+udocker create --name wb <镜像名>
+
+nohup udocker run \
+  --env PORT=4174 \
+  -v /adhome/lanjian/projects/data:/app/data \
+  -v /adhome/lanjian/.npm-global/lib/node_modules/@padb:/opt/padb \
+  -v /adhome/lanjian/.ai:/root/.ai \
+  wb > ~/wb-run.log 2>&1 &
+
+# ⚙️ 设置：传输方式 = padb-tools CLI
+#    padb.tool = /opt/padb/ai-tools/dist/cli/index.js（容器内路径，纯 JS 自动以 node 调起）
+#    project / 三个文档 ID / 存储格式(代码围栏) 照常填写 → 保存
+```
+
+注意：
+- `.ai` 挂载为读写：容器内 CLI 可自行刷新鉴权 token；宿主机跑一次 padb 命令刷新后容器内同样可见
+- 个别命令若触发浏览器流程（playwright）在容器内会失败——此时在宿主机手动跑一次该命令即可，或回退 folders+桥接模式（wb-sync-host.sh）
+- 重建容器（udocker rm/create）时保留 run 命令里的三个 `-v` 挂载与 `--env`
+
 ## 配置（页面右上角 ⚙️ 或 data/config.json）
 
 | 配置 | 说明 |
