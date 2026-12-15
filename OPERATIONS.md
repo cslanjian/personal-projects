@@ -11,6 +11,8 @@
 
 ## 1.1 公司版 WorkBoard（master 分支）
 
+![公司版架构图](https://raw.githubusercontent.com/cslanjian/personal-projects/master/docs/architecture.png)
+
 ```
 ┌─────────────────────── 公司电脑（麒麟 · ARM64）────────────────────────┐
 │                                                                       │
@@ -169,17 +171,26 @@ udocker rm wb && udocker create --name wb <新镜像名>
 | ingest-queue/ + processed/ | 收件箱队列 |
 | data-backup-*/ | reset-all.sh 的整目录备份 |
 
-## 3.3 神兵三文档契约（摘要）
-
-- 内容均为 md 格式页面、```json 围栏包裹；读取 get-doc、写回 save-doc
-- `task-store`：活跃任务（Agent 独占写）——**权威数据源**
-- `archive`：已完成任务归档
-- `ops`：本地指令包（create/followup/patch/delete，按 op.id 幂等消费，裁剪≤200 条）
-- 合并规则：本地人工修订字段（name/category/detail/executor/proposer/startDate 等）云端不得覆盖
-
 ---
 
-# 四、云端 Agent（v2.1 · 低 token 两阶段）
+
+# 四、公司版专有 · 邮件摄入与云端 Agent（v2.1 · 低 token 两阶段）
+
+> 本节全部内容仅公司版（master）适用；家庭版无云端交互。
+
+## 4.0 邮件摄入三通道（→ AI 分析 → 确认卡入库）
+
+- 粘贴正文（无主题时自动从正文推导任务名，跳过问候语行）
+- .eml 导出文件（任务导入弹窗选择/拖拽；嵌套 multipart/base64/HTML 均可解析）
+- 监听目录（最多 4 个；出现 .eml 自动捕获进收件箱；MD5 内容指纹去重；分析成功/忽略后源文件自动移入「已处理」子目录）
+
+## 4.5 神兵三文档契约
+
+- 内容均为 md 格式页面（创建时 --format markdown）、```json 围栏包裹；读取 get-doc --format content、写回 save-doc
+- `task-store`：活跃任务（Agent 独占写）——**权威数据源**
+- `archive`：已完成任务归档（不参与邮件匹配）
+- `ops`：本地指令包（create/followup/patch/delete，按 op.id 幂等消费，裁剪≤200 条）
+- 合并规则：本地人工修订字段（name/category/detail/executor/proposer/proposerEmail/startDate 等）云端不得覆盖；云端只追加跟进时间线与进度；冲突按时间戳后写生效
 
 ## 4.1 部署材料
 
@@ -243,6 +254,8 @@ EOF
 
 # 六、故障排查手册
 
+> 除「弹窗 confirm」「端口占用」等少数条目外，本表绝大多数场景来自公司版（家庭版仅涉及：版本确认/端口占用/数据恢复/打卡相关）。
+
 | 症状 | 排查 | 处理 |
 |---|---|---|
 | 界面功能缺失/图标黑白 | F12 控制台看 `window.APP_VERSION` | 覆盖 `server.js+lib/+public/` 三部分（**不要单拷**，防版本混搭）→ 强刷 Ctrl+Shift+R |
@@ -277,11 +290,18 @@ bash cloud/reset-all.sh --keep-seen=false  # 连指纹一起清（收件箱重�
 
 # 七、日常使用节奏
 
+**公司版**：
 ```
 你      「任务导入」投递真实邮件 → 核对确认卡 → 入库；抽屉维护关键词/子任务
 平台    每 30 分钟自动 push+pull（可关）；收件箱自动捕获监听目录的 .eml
 云端    每日 Agent：消费指令 → 预筛全量邮件(零token) → 深度分析候选 → 更新主库
 对账    偶尔点同步看时间线「云端Agent」记录；每轮 run-log 漏斗
+```
+
+**家庭版**：
+```
+你      「任务导入」投递邮件 / 记录大事件 → 里程碑/子任务/打卡/时间线 手动维护
+平台    数据全在本地 data.json（NAS/公司电脑/Mac 三端各自独立实例）
 ```
 
 > 本手册由 OpenCode 生成维护；结构变更时随代码同步更新（仓库根目录 OPERATIONS.md）。
