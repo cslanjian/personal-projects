@@ -5,14 +5,14 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{margin:0;background:#f7f8fa;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-#diag{width:1380px;padding:30px 36px 24px;background:#f7f8fa;position:relative;color:#1f2328}
+#diag{width:1234px;padding:32px 34px 24px;background:#f7f8fa;position:relative;color:#1f2328}
 .h1{font-size:21px;font-weight:700;letter-spacing:-0.02em}
 .h1 .sub{font-size:13px;color:#8b93a1;font-weight:400;margin-left:14px}
-.lead{font-size:12.5px;color:#8b93a1;margin:6px 0 22px}
-.cols{display:flex;gap:64px;align-items:stretch}
-.col{display:flex;flex-direction:column;gap:18px;width:420px}
-.col.c2{width:330px;margin-top:64px}
-.col.c3{width:290px;margin-top:110px}
+.lead{font-size:12.5px;color:#8b93a1;margin:6px 0 20px}
+.cols{display:flex;gap:68px;align-items:stretch}
+.col{display:flex;flex-direction:column;width:420px}
+.col.c2{width:320px;margin-top:40px}
+.col.c3{width:290px;margin-top:90px}
 .box{background:#fff;border:1.5px solid #d0d5dd;border-radius:12px}
 .hd{padding:9px 14px;font-weight:650;font-size:13.5px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #eef0f3}
 .bd{padding:11px 14px;font-size:12px;line-height:1.7;color:#3d4351}
@@ -25,41 +25,42 @@ body{margin:0;background:#f7f8fa;font-family:-apple-system,"PingFang SC","Micros
 .flow{font-size:12.5px;color:#3d4351;line-height:2.0}
 .flow b{color:#1f2328}
 .hl{border:2px solid #d97a08}
+.legend{margin-top:22px;font-size:12px;color:#43506b;border-top:1px dashed #d0d5dd;padding-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:7px 30px}
+.legend .no{font-weight:700;margin-right:6px}
+.legend .c1{color:#3b55d6}.legend .c2{color:#217a4b}.legend .c4{color:#8b93a1}
 .arrows{position:absolute;inset:0;pointer-events:none}
-.albl{position:absolute;font-size:11.5px;color:#2b3a55;background:#fff;border:1px solid #d0d5dd;border-radius:6px;padding:3px 9px;white-space:nowrap;font-weight:550;box-shadow:0 1px 3px rgba(16,24,40,.08)}
-.legend{margin-top:24px;font-size:11.5px;color:#6a7381;border-top:1px dashed #d0d5dd;padding-top:12px;display:flex;gap:26px;flex-wrap:wrap}
-.legend b{color:#1f2328}
 </style>
 </head>
 <body>
 <div id="diag">
-  <div class="h1">工作任务看板 WorkBoard · 公司版系统架构<span class="sub">master 分支 · 更新 2026-12-10</span></div>
+  <div class="h1">工作任务看板 WorkBoard · 公司版系统架构<span class="sub">master 分支 · 更新 2026-12-15</span></div>
   <div class="lead">邮件驱动闭环：本地编辑 → 指令流自动推送 → 云端消费合入主库 → 每日邮件分析更新进度 → 本地拉取对账</div>
 
   <div class="cols">
     <!-- 第一列：公司电脑 -->
     <div class="col c1">
-      <div class="box" id="b-platform">
+      <div class="box" id="b-host" style="flex:1">
         <div class="hd blue">💻 公司电脑（麒麟 · ARM64）</div>
         <div class="bd">
           <div class="box" style="margin-bottom:12px">
+            <div class="hd gray" style="font-size:12.5px">📮 PAOffice 邮件客户端（宿主机）</div>
+            <div class="bd">自动导出 .eml 到本地缓存目录（两个监听路径）</div>
+          </div>
+          <div class="box" id="b-wb" style="margin-bottom:12px">
             <div class="hd blue" style="font-size:12.5px">udocker 容器 wb · WorkBoard 平台</div>
             <div class="bd">
               <div class="mono">node server.js · 127.0.0.1:4174（仅本机）</div>
-              <div style="margin-top:9px">
+              <div style="margin-top:8px">
                 <span class="chip blue">摄入：粘贴 / .eml / 监听目录</span>
                 <span class="chip blue">LLM 分析 + 确认卡入库</span><br>
                 <span class="chip blue">30 分钟自动同步</span>
                 <span class="chip blue">padb / folders 双传输</span>
               </div>
-              <div style="margin-top:9px;color:#6a7381;font-size:11.5px">无状态镜像：代码在镜像里，全部状态在 data 卷</div>
+              <div style="margin-top:9px;color:#6a7381;font-size:11.5px">⑥ 自动捕获 PAOffice 导出的 .eml（指纹去重，无需人工）</div>
+              <div style="margin-top:4px;color:#6a7381;font-size:11.5px">无状态镜像：代码在镜像里，全部状态在 data 卷</div>
             </div>
           </div>
-          <div class="box" style="margin-bottom:12px" id="b-paoffice">
-            <div class="hd gray" style="font-size:12.5px">📮 PAOffice 邮件客户端（宿主机）</div>
-            <div class="bd">自动导出 .eml 到本地缓存目录（两个监听路径）</div>
-          </div>
-          <div class="box" id="b-data">
+          <div class="box" id="b-data" style="margin-bottom:12px">
             <div class="hd gray" style="font-size:12.5px">🗄 data 卷（/app/data ◀ 挂载 宿主机 data/）</div>
             <div class="bd">
               <span class="chip gray">task-store.json 主库镜像</span>
@@ -72,7 +73,7 @@ body{margin:0;background:#f7f8fa;font-family:-apple-system,"PingFang SC","Micros
               <span class="chip gray">backups/ 备份轮转</span>
             </div>
           </div>
-          <div class="box" id="b-mounts">
+          <div class="box">
             <div class="hd gray" style="font-size:12.5px">🔗 容器内挂载（无状态镜像的运行时注入）</div>
             <div class="bd">
               <span class="chip green">.npm-global → /opt/padb（padb-tools，node 调起）</span><br>
@@ -88,14 +89,12 @@ body{margin:0;background:#f7f8fa;font-family:-apple-system,"PingFang SC","Micros
     <div class="col c2">
       <div class="box" id="b-shenbing" style="flex:1">
         <div class="hd orange">📄 神兵文档（平安云文档）</div>
-        <div class="bd">
-          <div class="mono">知识库 135210528 · 「个人任务管理/」</div>
-        </div>
+        <div class="bd"><div class="mono">知识库 135210528 · 「个人任务管理/」</div></div>
         <div class="box" id="d-ops" style="margin:0 12px 12px;border-radius:9px">
           <div class="hd gray" style="font-size:12.5px">任务管理-ops（md 页面）</div>
           <div class="bd">本地指令包 · 本地独占写<br>create / followup / patch / delete<br>按 op.id 幂等消费 · 裁剪 ≤200 条</div>
         </div>
-        <div class="box" id="d-store" style="margin:0 12px 12px;border-radius:9px;border:2px solid #d97a08">
+        <div class="box hl" id="d-store" style="margin:0 12px 12px;border-radius:9px">
           <div class="hd orange" style="font-size:12.5px">⭐ 任务管理-task-store（活跃主库）</div>
           <div class="bd">仅进行中/搁置任务 · <b>Agent 独占写</b><br>邮件匹配只比对这里<br><b>权威数据源</b> · 本地只是镜像</div>
         </div>
@@ -129,73 +128,66 @@ body{margin:0;background:#f7f8fa;font-family:-apple-system,"PingFang SC","Micros
   </div>
 
   <div class="legend">
-    <span>⭐ <b>task-store 为权威数据源</b>——本地 task-store.json 只是镜像，可随时重建</span>
-    <span>合并规则：本地人工修订字段云端不得覆盖</span>
-    <span>预筛：K1 全名 / K2 前8字 / K3 关键词 / K4 汉字二元组≥2 / K5 提出方邮箱</span>
+    <span><span class="no c1">①</span>本地编辑 → 指令包每 30 分钟自动 push 到 ops</span>
+    <span><span class="no c2">②</span>云端 Agent 幂等消费指令（跨库，可重放）</span>
+    <span><span class="no c2">③</span>分析结果写回 task-store 主库 + 回读校验</span>
+    <span><span class="no c4">④</span>本地 pull 采纳主库镜像（写前自动备份）</span>
+    <span><span class="no c2">⑤</span>已完成任务当轮迁入 archive 归档库</span>
+    <span><span class="no c4">⑥</span>PAOffice 导出的 .eml 被监听目录自动捕获</span>
   </div>
 
   <svg id="arrows" class="arrows"></svg>
-  <div id="albls" style="position:absolute;inset:0;pointer-events:none"></div>
 </div>
 
 <script>
 const ARROWS = [
-  { from: "#b-platform", to: "#d-ops",    color: "#4f6ef7", label: "① push 指令包（30 分钟自动）", fromSide: "right", toSide: "left" },
-  { from: "#d-ops",      to: "#b-agent",  color: "#217a4b", label: "② 消费指令（幂等）", fromSide: "right", toSide: "left" },
-  { from: "#b-agent",    to: "#d-store",  color: "#217a4b", label: "③ 写回主库", fromSide: "left", toSide: "right", rev: true },
-  { from: "#d-store",    to: "#b-data",   color: "#8b93a1", label: "④ pull 采纳镜像", fromSide: "left", toSide: "right", rev: true },
-  { from: "#b-agent",    to: "#d-archive",color: "#217a4b", label: "归档迁移", fromSide: "left", toSide: "right", rev: true, thin: true },
-  { from: "#b-paoffice", to: "#b-platform", color: "#8b93a1", label: "自动捕获 .eml", vertical: true },
+  { from:"#b-wb",   to:"#d-ops",     color:"#4f6ef7", n:"①", fromSide:"right", toSide:"left" },
+  { from:"#d-ops",  to:"#b-agent",   color:"#217a4b", n:"②", fromSide:"right", toSide:"left",  toDy:-46 },
+  { from:"#b-agent",to:"#d-store",   color:"#217a4b", n:"③", fromSide:"left",  toSide:"right", fromDy:-10 },
+  { from:"#d-store",to:"#b-data",    color:"#8b93a1", n:"④", fromSide:"left",  toSide:"right" },
+  { from:"#b-agent",to:"#d-archive", color:"#217a4b", n:"⑤", fromSide:"left",  toSide:"right", fromDy:56 },
 ];
-function draw() {
-  const svg = document.getElementById("arrows");
-  const lbls = document.getElementById("albls");
+const MARKERS = { "#4f6ef7":"ab", "#217a4b":"ag", "#8b93a1":"an" };
+
+function draw(){
   const diag = document.getElementById("diag");
+  const svg  = document.getElementById("arrows");
   const W = diag.offsetWidth, H = diag.offsetHeight;
   svg.setAttribute("width", W); svg.setAttribute("height", H);
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  svg.innerHTML = `<defs>
-    <marker id="ah-b" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#4f6ef7"/></marker>
-    <marker id="ah-g" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#217a4b"/></marker>
-    <marker id="ah-n" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#8b93a1"/></marker>
-  </defs>`;
-  lbls.innerHTML = "";
-  const center = (el) => {
+
+  const R = (el) => {
     const r = el.getBoundingClientRect(), d = diag.getBoundingClientRect();
-    return { x: r.left - d.left, y: r.top - d.top, w: r.width, h: r.height,
-             cx: r.left - d.left + r.width / 2, cy: r.top - d.top + r.height / 2,
-             right: r.right - d.left, bottom: r.bottom - d.top };
+    return { left: r.left - d.left, right: r.right - d.left,
+             top: r.top - d.top,  bottom: r.bottom - d.top,
+             cx: (r.left + r.right) / 2 - d.left, cy: (r.top + r.bottom) / 2 - d.top };
   };
+
+  let s = "<defs>";
+  for (const [c, id] of Object.entries(MARKERS))
+    s += `<marker id="${id}" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="${c}"/></marker>`;
+  s += "</defs>";
+
   for (const a of ARROWS) {
-    const f = document.querySelector(a.from), t = document.querySelector(a.to);
-    if (!f || !t) continue;
-    const F = center(f), T = center(t);
-    let x1, y1, x2, y2, labelX, labelY;
-    if (a.vertical) {
-      x1 = F.cx; y1 = F.bottom; x2 = T.cx; y2 = T.top;
-      const mx = (x1 + x2) / 2;
-      const d = `M ${x1} ${y1} C ${x1} ${(y1+y2)/2}, ${x2} ${(y1+y2)/2}, ${x2} ${y2}`;
-      svg.innerHTML += `<path d="${d}" stroke="${a.color}" stroke-width="${a.thin ? 1.4 : 2}" fill="none" marker-end="url(#ah-${a.color.endsWith("ef7") ? "b" : a.color.endsWith("4b") ? "g" : "n"})"/>`;
-      labelX = mx - 60; labelY = (y1 + y2) / 2 - 12;
-    } else {
-      x1 = a.fromSide === "right" ? F.right : F.left;
-      x2 = a.toSide === "right" ? T.right : T.left;
-      y1 = F.cy; y2 = T.cy;
-      const bend = (x1 + x2) / 2;
-      const d = `M ${x1} ${y1} C ${bend} ${y1}, ${bend} ${y2}, ${x2} ${y2}`;
-      const mk = a.color === "#4f6ef7" ? "ah-b" : a.color === "#217a4b" ? "ah-g" : "ah-n";
-      svg.innerHTML += `<path d="${d}" stroke="${a.color}" stroke-width="${a.thin ? 1.4 : 2}" fill="none" marker-end="url(#${mk})"/>`;
-      labelX = bend - a.label.length * 6.2 - 8; labelY = (y1 + y2) / 2 - (a.rev ? 26 : 12);
-    }
-    const div = document.createElement("div");
-    div.className = "albl";
-    div.style.left = labelX + "px"; div.style.top = labelY + "px";
-    div.textContent = a.label;
-    lbls.appendChild(div);
+    const f = R(document.querySelector(a.from)), t = R(document.querySelector(a.to));
+    const x1 = a.fromSide === "left" ? f.left : f.right, y1 = f.cy + (a.fromDy || 0);
+    const x2 = a.toSide   === "left" ? t.left : t.right, y2 = t.cy + (a.toDy || 0);
+    if (![x1,y1,x2,y2].every(Number.isFinite)) { console.warn("skip arrow", a.n); continue; }
+    const bend = (x1 + x2) / 2;
+    s += `<path d="M ${x1} ${y1} C ${bend} ${y1}, ${bend} ${y2}, ${x2} ${y2}" stroke="${a.color}" stroke-width="1.8" fill="none" marker-end="url(#${MARKERS[a.color]})"/>`;
+    // 徽章：贝塞尔 t=0.5 恰好落在 ((x1+x2)/2, (y1+y2)/2)
+    const bx = (x1 + x2) / 2, by = (y1 + y2) / 2;
+    s += `<circle cx="${bx}" cy="${by}" r="11" fill="#fff" stroke="${a.color}" stroke-width="1.5"/>` +
+         `<text x="${bx}" y="${by + 4}" text-anchor="middle" font-size="11" font-weight="600" fill="${a.color}">${a.n}</text>`;
   }
+  svg.innerHTML = s;
 }
-window.addEventListener("load", draw);
-window.addEventListener("resize", draw);
+
+window.addEventListener("load", () => {
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => requestAnimationFrame(draw));
+  else requestAnimationFrame(draw);
+  setTimeout(draw, 400); // 布局稳定后兜底重画一次
+});
 </script>
 </body>
 </html>
