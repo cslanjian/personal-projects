@@ -4,159 +4,198 @@
 <meta charset="UTF-8">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{width:1360px;height:860px;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f7f8fa;color:#1f2328;position:relative;overflow:hidden}
-#diag{position:relative;width:1360px;height:860px;padding:26px 30px}
-.title{font-size:21px;font-weight:700;letter-spacing:-0.02em}
-.title small{font-size:13px;color:#6a7381;font-weight:400;margin-left:12px}
-.sub{font-size:12px;color:#8b93a1;margin-top:4px}
-.box{position:absolute;background:#fff;border:1.5px solid #d0d5dd;border-radius:12px}
-.box>.hd{padding:9px 16px;font-weight:650;font-size:14.5px;border-bottom:1px solid #e5e8ec;border-radius:11px 11px 0 0;display:flex;align-items:center;gap:8px}
-.box>.bd{padding:12px 16px;font-size:12.5px;line-height:1.65;color:#3d4351}
-.chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11.5px;margin:3px 4px 3px 0}
-.blue{background:#eef1fe;color:#4f6ef7;border:1px solid #c7d2fe}
-.orange{background:#fdf2e2;color:#b25e06;border:1px solid #f3d9ad}
-.green{background:#e8f6ee;color:#217a4b;border:1px solid #bfe5cc}
-.gray{background:#f1f3f5;color:#5b6472;border:1px solid #d0d5dd}
-.hd.blue{background:#eef1fe;color:#2b46c9} .hd.green{background:#e8f6ee;color:#217a4b} .hd.orange{background:#fdf2e2;color:#9a4f04} .hd.gray{background:#f1f3f5;color:#5b6472}
-.flow{font-size:12px;color:#3d4351;line-height:1.9}
+body{margin:0;background:#f7f8fa;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+#diag{width:1380px;padding:30px 36px 24px;background:#f7f8fa;position:relative;color:#1f2328}
+.h1{font-size:21px;font-weight:700;letter-spacing:-0.02em}
+.h1 .sub{font-size:13px;color:#8b93a1;font-weight:400;margin-left:14px}
+.lead{font-size:12.5px;color:#8b93a1;margin:6px 0 22px}
+.cols{display:flex;gap:64px;align-items:stretch}
+.col{display:flex;flex-direction:column;gap:18px;width:420px}
+.col.c2{width:330px;margin-top:64px}
+.col.c3{width:290px;margin-top:110px}
+.box{background:#fff;border:1.5px solid #d0d5dd;border-radius:12px}
+.hd{padding:9px 14px;font-weight:650;font-size:13.5px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #eef0f3}
+.bd{padding:11px 14px;font-size:12px;line-height:1.7;color:#3d4351}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11.5px;margin:3px 6px 3px 0}
+.hd.blue{background:#eef1fe;color:#2b46c9}.chip.blue{background:#eef1fe;color:#3b55d6;border:1px solid #c7d2fe}
+.hd.green{background:#e8f6ee;color:#217a4b}.chip.green{background:#e8f6ee;color:#217a4b;border:1px solid #bfe5cc}
+.hd.orange{background:#fdf2e2;color:#9a4f04}
+.hd.gray{background:#f1f3f5;color:#5b6472}.chip.gray{background:#f1f3f5;color:#5b6472;border:1px solid #d0d5dd}
+.mono{font-family:"SF Mono",Menlo,monospace;font-size:11px;background:#f1f3f5;padding:2px 7px;border-radius:5px;color:#3d4351;display:inline-block;margin-bottom:8px}
+.flow{font-size:12.5px;color:#3d4351;line-height:2.0}
 .flow b{color:#1f2328}
-.mono{font-family:"SF Mono",Menlo,monospace;font-size:11px;background:#f1f3f5;padding:1px 6px;border-radius:5px;color:#3d4351}
-svg.arrows{position:absolute;top:0;left:0;width:1360px;height:860px;pointer-events:none}
-.arlbl{position:absolute;font-size:11.5px;color:#43506b;background:#fff;border:1px solid #d0d5dd;border-radius:6px;padding:2px 8px;white-space:nowrap;font-weight:550}
-.star{color:#d97a08}
-.legend{position:absolute;bottom:20px;left:30px;right:30px;font-size:11.5px;color:#6a7381;border-top:1px dashed #d0d5dd;padding-top:10px;display:flex;gap:26px}
+.hl{border:2px solid #d97a08}
+.arrows{position:absolute;inset:0;pointer-events:none}
+.albl{position:absolute;font-size:11.5px;color:#2b3a55;background:#fff;border:1px solid #d0d5dd;border-radius:6px;padding:3px 9px;white-space:nowrap;font-weight:550;box-shadow:0 1px 3px rgba(16,24,40,.08)}
+.legend{margin-top:24px;font-size:11.5px;color:#6a7381;border-top:1px dashed #d0d5dd;padding-top:12px;display:flex;gap:26px;flex-wrap:wrap}
+.legend b{color:#1f2328}
 </style>
 </head>
 <body>
 <div id="diag">
-  <div class="title">工作任务看板 WorkBoard · 公司版系统架构<span class="sub" style="display:inline;margin-left:14px">master 分支 · 更新 2026-12-10</span></div>
-  <div class="sub" style="margin-bottom:0">邮件驱动闭环：本地编辑 → 指令流自动推送 → 云端消费合入主库 → 每日邮件分析更新进度 → 本地拉取对账</div>
+  <div class="h1">工作任务看板 WorkBoard · 公司版系统架构<span class="sub">master 分支 · 更新 2026-12-10</span></div>
+  <div class="lead">邮件驱动闭环：本地编辑 → 指令流自动推送 → 云端消费合入主库 → 每日邮件分析更新进度 → 本地拉取对账</div>
 
-  <!-- 左：公司电脑 -->
-  <div class="box" style="left:30px;top:92px;width:540px;height:600px;border-style:solid">
-    <div class="hd blue">💻 公司电脑（麒麟 · ARM64）</div>
-    <div class="bd">
-      <div class="box" style="position:relative;width:100%;height:190px;margin-bottom:14px">
-        <div class="hd blue" style="font-size:13px">udocker 容器 wb · WorkBoard 平台</div>
+  <div class="cols">
+    <!-- 第一列：公司电脑 -->
+    <div class="col c1">
+      <div class="box" id="b-platform">
+        <div class="hd blue">💻 公司电脑（麒麟 · ARM64）</div>
         <div class="bd">
-          <div class="mono">node server.js · 127.0.0.1:4174（仅本机）</div>
-          <div style="margin-top:8px">
-            <span class="chip blue">摄入：粘贴 / .eml / 监听目录</span>
-            <span class="chip blue">LLM 分析 + 确认卡入库</span><br/>
-            <span class="chip blue">30 分钟自动同步</span>
-            <span class="chip blue">padb / folders 双传输</span>
+          <div class="box" style="margin-bottom:12px">
+            <div class="hd blue" style="font-size:12.5px">udocker 容器 wb · WorkBoard 平台</div>
+            <div class="bd">
+              <div class="mono">node server.js · 127.0.0.1:4174（仅本机）</div>
+              <div style="margin-top:9px">
+                <span class="chip blue">摄入：粘贴 / .eml / 监听目录</span>
+                <span class="chip blue">LLM 分析 + 确认卡入库</span><br>
+                <span class="chip blue">30 分钟自动同步</span>
+                <span class="chip blue">padb / folders 双传输</span>
+              </div>
+              <div style="margin-top:9px;color:#6a7381;font-size:11.5px">无状态镜像：代码在镜像里，全部状态在 data 卷</div>
+            </div>
           </div>
-          <div style="margin-top:8px;color:#6a7381;font-size:11.5px">无状态镜像：代码在镜像里，全部状态在 data 卷</div>
+          <div class="box" style="margin-bottom:12px" id="b-paoffice">
+            <div class="hd gray" style="font-size:12.5px">📮 PAOffice 邮件客户端（宿主机）</div>
+            <div class="bd">自动导出 .eml 到本地缓存目录（两个监听路径）</div>
+          </div>
+          <div class="box" id="b-data">
+            <div class="hd gray" style="font-size:12.5px">🗄 data 卷（/app/data ◀ 挂载 宿主机 data/）</div>
+            <div class="bd">
+              <span class="chip gray">task-store.json 主库镜像</span>
+              <span class="chip gray">task-archive.json 归档镜像</span>
+              <span class="chip gray">ops-pending.json 指令流</span>
+              <span class="chip gray">sync-state.json 游标</span><br>
+              <span class="chip gray">config.json 设置</span>
+              <span class="chip gray">auth.json 登录</span>
+              <span class="chip gray">seen-eml.json 指纹</span>
+              <span class="chip gray">backups/ 备份轮转</span>
+            </div>
+          </div>
+          <div class="box" id="b-mounts">
+            <div class="hd gray" style="font-size:12.5px">🔗 容器内挂载（无状态镜像的运行时注入）</div>
+            <div class="bd">
+              <span class="chip green">.npm-global → /opt/padb（padb-tools，node 调起）</span><br>
+              <span class="chip green">.ai → /root/.ai（鉴权，token 可自刷新）</span><br>
+              <span class="chip green">邮件缓存目录 → 同路径挂载（watchDirs 原样生效）</span>
+            </div>
+          </div>
         </div>
       </div>
+    </div>
 
-      <div class="box" style="position:relative;width:100%;height:76px;margin-bottom:14px">
-        <div class="hd gray" style="font-size:12.5px">📮 PAOffice 邮件客户端（宿主机）</div>
-        <div class="bd">自动导出 .eml 到本地缓存目录（两个监听路径）</div>
-      </div>
-
-      <div class="box" style="position:relative;width:100%;height:150px;margin-bottom:14px">
-        <div class="hd gray" style="font-size:12.5px">🗄 data 卷（/app/data ◀ 挂载 宿主机 data/）</div>
+    <!-- 第二列：神兵文档 -->
+    <div class="col c2">
+      <div class="box" id="b-shenbing" style="flex:1">
+        <div class="hd orange">📄 神兵文档（平安云文档）</div>
         <div class="bd">
-          <span class="chip gray">task-store.json 主库镜像</span>
-          <span class="chip gray">task-archive.json 归档镜像</span>
-          <span class="chip gray">ops-pending.json 指令流</span>
-          <span class="chip gray">sync-state.json 游标</span><br/>
-          <span class="chip gray">config.json 设置</span>
-          <span class="chip gray">auth.json 登录</span>
-          <span class="chip gray">seen-eml.json 指纹</span>
-          <span class="chip gray">backups/ 备份轮转</span>
+          <div class="mono">知识库 135210528 · 「个人任务管理/」</div>
+        </div>
+        <div class="box" id="d-ops" style="margin:0 12px 12px;border-radius:9px">
+          <div class="hd gray" style="font-size:12.5px">任务管理-ops（md 页面）</div>
+          <div class="bd">本地指令包 · 本地独占写<br>create / followup / patch / delete<br>按 op.id 幂等消费 · 裁剪 ≤200 条</div>
+        </div>
+        <div class="box" id="d-store" style="margin:0 12px 12px;border-radius:9px;border:2px solid #d97a08">
+          <div class="hd orange" style="font-size:12.5px">⭐ 任务管理-task-store（活跃主库）</div>
+          <div class="bd">仅进行中/搁置任务 · <b>Agent 独占写</b><br>邮件匹配只比对这里<br><b>权威数据源</b> · 本地只是镜像</div>
+        </div>
+        <div class="box" id="d-archive" style="margin:0 12px 12px;border-radius:9px">
+          <div class="hd gray" style="font-size:12.5px">任务管理-archive（归档库）</div>
+          <div class="bd">已完成任务（当轮归档迁移）<br>不参与邮件匹配</div>
         </div>
       </div>
+    </div>
 
-      <div class="box" style="position:relative;width:100%;height:96px">
-        <div class="hd gray" style="font-size:12.5px">🔗 容器内挂载（无状态镜像的运行时注入）</div>
+    <!-- 第三列：云端 Agent -->
+    <div class="col c3">
+      <div class="box" id="b-agent" style="flex:1">
+        <div class="hd green">🤖 云端 Agent（每日定时）</div>
         <div class="bd">
-          <span class="chip green">.npm-global → /opt/padb（padb-tools，node 调起）</span><br/>
-          <span class="chip green">.ai → /root/.ai（鉴权，token 可自刷新）</span><br/>
-          <span class="chip green">邮件缓存目录 → 同路径挂载（watchDirs 原样生效）</span>
+          <div class="mono">公司大模型平台沙箱 · skill v2.1</div>
+          <div class="flow" style="margin-top:8px">
+            <b>1</b> 读取校验 / 备份<br>
+            <b>2</b> 幂等消费指令（跨库）<br>
+            <b>3</b> 归档迁移（保持轻量）<br>
+            <b>4</b> 预筛 <span class="chip green" style="margin:0">零 token · K1-K5</span><br>
+            <b>5</b> 深度分析 <span class="chip green" style="margin:0">≤5封/批 · conf≥0.6</span><br>
+            <b>6</b> 应用（合并规则）<br>
+            <b>7</b> 写回 + 回读校验<br>
+            <b>8</b> run-log 漏斗统计
+          </div>
+          <div style="margin-top:10px;color:#6a7381;font-size:11.5px">实测：198 封邮件 → 候选 15（7.6%）→ 应用 2 项</div>
         </div>
       </div>
     </div>
   </div>
-
-  <!-- 中：神兵文档 -->
-  <div class="box" style="left:630px;top:170px;width:330px;height:440px">
-    <div class="hd orange">📄 神兵文档（平安云文档）</div>
-    <div class="bd">
-      <div class="mono" style="margin-bottom:10px">知识库 135210528 · 「个人任务管理/」</div>
-      <div class="box" style="position:relative;width:100%;height:96px;margin-bottom:12px">
-        <div class="hd gray" style="font-size:12.5px">任务管理-ops（md 页面）</div>
-        <div class="bd">本地指令包 · 本地独占写<br/>create / followup / patch / delete<br/>按 op.id 幂等消费 · 裁剪 ≤200 条</div>
-      </div>
-      <div class="box" style="position:relative;width:100%;height:110px;margin-bottom:12px;border:2px solid #d97a08">
-        <div class="hd orange" style="font-size:12.5px">⭐ 任务管理-task-store（活跃主库）</div>
-        <div class="bd">仅进行中/搁置任务 · <b>Agent 独占写</b><br/>邮件匹配只比对这里<br/><b>权威数据源</b> · 本地只是镜像</div>
-      </div>
-      <div class="box" style="position:relative;width:100%;height:92px">
-        <div class="hd gray" style="font-size:12.5px">任务管理-archive（归档库）</div>
-        <div class="bd">已完成任务（当轮归档迁移）<br/>不参与邮件匹配</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 右：云端 Agent -->
-  <div class="box" style="left:1020px;top:170px;width:300px;height:440px">
-    <div class="hd green">🤖 云端 Agent（每日定时）</div>
-    <div class="bd">
-      <div class="mono" style="margin-bottom:10px">公司大模型平台沙箱 · skill v2.1</div>
-      <div class="flow">
-        <b>1</b> 读取校验 / 备份<br/>
-        <b>2</b> 幂等消费指令（跨库）<br/>
-        <b>3</b> 归档迁移（保持轻量）<br/>
-        <b>4</b> 预筛 <span class="chip green" style="margin:0">零 token · K1-K5</span><br/>
-        <b>5</b> 深度分析 <span class="chip green" style="margin:0">≤5封/批 · conf≥0.6</span><br/>
-        <b>6</b> 应用（合并规则）<br/>
-        <b>7</b> 写回 + 回读校验<br/>
-        <b>8</b> run-log 漏斗统计
-      </div>
-      <div style="margin-top:12px;color:#6a7381;font-size:11.5px">实测：198 封邮件 → 候选 15（7.6%）→ 应用 2 项</div>
-    </div>
-  </div>
-
-  <!-- 箭头层 -->
-  <svg class="arrows">
-    <defs>
-      <marker id="ah" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
-        <polygon points="0 0, 9 3.5, 0 7" fill="#4f6ef7"/>
-      </marker>
-      <marker id="ag" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
-        <polygon points="0 0, 9 3.5, 0 7" fill="#217a4b"/>
-      </marker>
-      <marker id="an" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
-        <polygon points="0 0, 9 3.5, 0 7" fill="#8b93a1"/>
-      </marker>
-    </defs>
-    <!-- PAOffice → 平台摄入 -->
-    <path d="M 300 300 C 300 262, 300 250, 300 240" stroke="#8b93a1" stroke-width="1.6" fill="none" marker-end="url(#an)"/>
-    <!-- 平台 → ops（push） -->
-    <path d="M 570 260 C 596 260, 600 258, 626 256" stroke="#4f6ef7" stroke-width="2" fill="none" marker-end="url(#ah)"/>
-    <!-- ops → Agent（消费） -->
-    <path d="M 960 240 C 990 240, 990 300, 1016 300" stroke="#217a4b" stroke-width="2" fill="none" marker-end="url(#ag)"/>
-    <!-- Agent → task-store（写回） -->
-    <path d="M 1020 380 C 995 380, 992 372, 964 366" stroke="#217a4b" stroke-width="2" fill="none" marker-end="url(#ag)"/>
-    <!-- task-store → 平台（pull 镜像） -->
-    <path d="M 626 400 C 598 400, 594 420, 572 428" stroke="#8b93a1" stroke-width="2" fill="none" marker-end="url(#an)"/>
-    <!-- archive ← Agent -->
-    <path d="M 1020 470 C 995 486, 990 492, 964 500" stroke="#217a4b" stroke-width="1.6" fill="none" marker-end="url(#ag)"/>
-  </svg>
-  <div class="arlbl" style="left:440px;top:228px">① push 指令包（30 分钟自动）</div>
-  <div class="arlbl" style="left:962px;top:216px">② 消费（幂等）</div>
-  <div class="arlbl" style="left:975px;top:340px">③ 写回主库</div>
-  <div class="arlbl" style="left:415px;top:395px">④ pull 采纳镜像</div>
-  <div class="arlbl" style="left:315px;top:266px">自动捕获 .eml</div>
-  <div class="arlbl" style="left:965px;top:478px">归档迁移</div>
 
   <div class="legend">
     <span>⭐ <b>task-store 为权威数据源</b>——本地 task-store.json 只是镜像，可随时重建</span>
     <span>合并规则：本地人工修订字段云端不得覆盖</span>
     <span>预筛：K1 全名 / K2 前8字 / K3 关键词 / K4 汉字二元组≥2 / K5 提出方邮箱</span>
   </div>
+
+  <svg id="arrows" class="arrows"></svg>
+  <div id="albls" style="position:absolute;inset:0;pointer-events:none"></div>
 </div>
+
+<script>
+const ARROWS = [
+  { from: "#b-platform", to: "#d-ops",    color: "#4f6ef7", label: "① push 指令包（30 分钟自动）", fromSide: "right", toSide: "left" },
+  { from: "#d-ops",      to: "#b-agent",  color: "#217a4b", label: "② 消费指令（幂等）", fromSide: "right", toSide: "left" },
+  { from: "#b-agent",    to: "#d-store",  color: "#217a4b", label: "③ 写回主库", fromSide: "left", toSide: "right", rev: true },
+  { from: "#d-store",    to: "#b-data",   color: "#8b93a1", label: "④ pull 采纳镜像", fromSide: "left", toSide: "right", rev: true },
+  { from: "#b-agent",    to: "#d-archive",color: "#217a4b", label: "归档迁移", fromSide: "left", toSide: "right", rev: true, thin: true },
+  { from: "#b-paoffice", to: "#b-platform", color: "#8b93a1", label: "自动捕获 .eml", vertical: true },
+];
+function draw() {
+  const svg = document.getElementById("arrows");
+  const lbls = document.getElementById("albls");
+  const diag = document.getElementById("diag");
+  const W = diag.offsetWidth, H = diag.offsetHeight;
+  svg.setAttribute("width", W); svg.setAttribute("height", H);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = `<defs>
+    <marker id="ah-b" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#4f6ef7"/></marker>
+    <marker id="ah-g" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#217a4b"/></marker>
+    <marker id="ah-n" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#8b93a1"/></marker>
+  </defs>`;
+  lbls.innerHTML = "";
+  const center = (el) => {
+    const r = el.getBoundingClientRect(), d = diag.getBoundingClientRect();
+    return { x: r.left - d.left, y: r.top - d.top, w: r.width, h: r.height,
+             cx: r.left - d.left + r.width / 2, cy: r.top - d.top + r.height / 2,
+             right: r.right - d.left, bottom: r.bottom - d.top };
+  };
+  for (const a of ARROWS) {
+    const f = document.querySelector(a.from), t = document.querySelector(a.to);
+    if (!f || !t) continue;
+    const F = center(f), T = center(t);
+    let x1, y1, x2, y2, labelX, labelY;
+    if (a.vertical) {
+      x1 = F.cx; y1 = F.bottom; x2 = T.cx; y2 = T.top;
+      const mx = (x1 + x2) / 2;
+      const d = `M ${x1} ${y1} C ${x1} ${(y1+y2)/2}, ${x2} ${(y1+y2)/2}, ${x2} ${y2}`;
+      svg.innerHTML += `<path d="${d}" stroke="${a.color}" stroke-width="${a.thin ? 1.4 : 2}" fill="none" marker-end="url(#ah-${a.color.endsWith("ef7") ? "b" : a.color.endsWith("4b") ? "g" : "n"})"/>`;
+      labelX = mx - 60; labelY = (y1 + y2) / 2 - 12;
+    } else {
+      x1 = a.fromSide === "right" ? F.right : F.left;
+      x2 = a.toSide === "right" ? T.right : T.left;
+      y1 = F.cy; y2 = T.cy;
+      const bend = (x1 + x2) / 2;
+      const d = `M ${x1} ${y1} C ${bend} ${y1}, ${bend} ${y2}, ${x2} ${y2}`;
+      const mk = a.color === "#4f6ef7" ? "ah-b" : a.color === "#217a4b" ? "ah-g" : "ah-n";
+      svg.innerHTML += `<path d="${d}" stroke="${a.color}" stroke-width="${a.thin ? 1.4 : 2}" fill="none" marker-end="url(#${mk})"/>`;
+      labelX = bend - a.label.length * 6.2 - 8; labelY = (y1 + y2) / 2 - (a.rev ? 26 : 12);
+    }
+    const div = document.createElement("div");
+    div.className = "albl";
+    div.style.left = labelX + "px"; div.style.top = labelY + "px";
+    div.textContent = a.label;
+    lbls.appendChild(div);
+  }
+}
+window.addEventListener("load", draw);
+window.addEventListener("resize", draw);
+</script>
 </body>
 </html>
