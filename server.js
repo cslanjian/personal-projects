@@ -285,14 +285,18 @@ function adoptRemote(remoteActive, remoteArchive) {
     bakAr = store.backup(ARCHIVE, BACKUP_DIR);
     fs.writeFileSync(ARCHIVE, JSON.stringify(remoteArchive, null, 2), "utf8");
   }
-  // 重放：pending 中既未被云端消费、也未在上一轮 pull 时重放过的指令
+  // 重放：所有「云端尚未消费」的 pending 指令，每轮 pull 都重放。
+  // create 幂等（已存在不重建）、patch 幂等（覆盖写），重复执行无害；
+  // followup 只在任务被冲掉重建时补一次，不会重复追加。
+  // ⚠️ 不可用「重放成功即永久标记」：云端 Agent 每日才消费指令，空档期内
+  // 任何一次 pull 都会采纳旧主库把重放出来的任务冲掉且永不恢复
+  //（2026-12-15 办公电脑丢任务事故根因）。云端消费后由 consumedOps 接管跳过。
   const pend = readPending();
   const s = readState();
   const consumed = new Set(remoteActive.consumedOps || []);
-  const replayed = new Set(s.replayedOps || []);
   let count = 0;
   for (const op of pend.ops) {
-    if (consumed.has(op.id) || replayed.has(op.id)) continue;
+    if (consumed.has(op.id)) continue;
     try {
       let target = store.read(MIRROR) || store.emptyStore();
       let inArch = false;
@@ -303,13 +307,12 @@ function adoptRemote(remoteActive, remoteArchive) {
       if (op.type === "create" && target.tasks.some((t) => t.id === op.payload.id)) continue; // 已存在不重建
       store.applyOp(target, op);
       store.save(inArch ? ARCHIVE : MIRROR, target);
-      replayed.add(op.id); // 仅成功才标记；失败的下次 pull 自动重试
       count++;
     } catch (e) {
       console.warn("[sync] 重放失败（下次 pull 重试）:", e.message);
     }
   }
-  s.replayedOps = [...replayed];
+  delete s.replayedOps; // 旧标记已废弃，清掉防误解
   s.lastPullAt = new Date().toISOString();
   writeState(s);
   if (count) console.log(`[sync] 已重放本地未消费指令 ${count} 条（pull 不冲掉本地编辑）`);
